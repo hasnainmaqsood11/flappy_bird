@@ -1,0 +1,13 @@
+{
+  "name": "flappy-sky",
+  "version": "1.0.0",
+  "description": "Flappy Sky — an offline-ready Flappy Bird PWA built with vanilla JavaScript and Canvas.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "npx --yes http-server . -p 8080 -c-1",
+    "serve": "python3 -m http.server 8080",
+    "deploy": "npx --yes vercel --prod"
+  },
+  "license": "MIT"
+}

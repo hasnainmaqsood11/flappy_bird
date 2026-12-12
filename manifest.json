@@ -1,0 +1,23 @@
+{
+  "id": "./",
+  "name": "Flappy Sky — Arcade Edition",
+  "short_name": "Flappy Sky",
+  "description": "A polished, offline-ready Flappy Bird arcade game.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "portrait",
+  "background_color": "#0d1b3d",
+  "theme_color": "#2b7fd6",
+  "categories": ["games", "entertainment"],
+  "lang": "en",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "assets/images/screenshot-mobile.png", "sizes": "432x768", "type": "image/png", "form_factor": "narrow", "label": "Flying through the pipes" }
+  ]
+}
