@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob: data:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <title>Flappy Sky — Arcade Edition</title>
+  <meta name="author" content="Hasnain Maqsood">
   <meta name="description" content="A polished, offline-ready Flappy Bird arcade game. Flap through the pipes, chase your best score and climb the local leaderboard.">
   <meta name="theme-color" content="#2b7fd6">
   <meta name="color-scheme" content="light">
@@ -29,13 +30,17 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <div class="intro" id="intro" role="img" aria-label="Powered by Harry">
-    <div class="intro-inner">
-      <p class="intro-kicker">Powered by</p>
-      <p class="intro-name" aria-hidden="true"><span>H</span><span>A</span><span>R</span><span>R</span><span>Y</span></p>
-      <span class="intro-line" aria-hidden="true"></span>
-    </div>
+  <div class="intro" id="intro" role="img" aria-label="Developed and built by Hasnain Maqsood">
+    <div class="intro-particles" id="intro-particles" aria-hidden="true"></div>
     <span class="intro-glow" aria-hidden="true"></span>
+    <div class="intro-inner" aria-hidden="true">
+      <span class="intro-rule intro-rule-top"></span>
+      <p class="intro-kicker">Developed &amp; Built by</p>
+      <p class="intro-name intro-first" data-text="HASNAIN"></p>
+      <p class="intro-name intro-last" data-text="MAQSOOD"></p>
+      <span class="intro-rule intro-rule-bottom"></span>
+      <p class="intro-sub">Flappy Sky · Arcade Edition</p>
+    </div>
   </div>
 
   <main class="app" id="app">
@@ -71,7 +76,21 @@
         <h1 id="game-title" class="logo-title"><span class="logo-word">Flappy</span><span class="logo-word logo-accent">Sky</span></h1>
         <p class="logo-tagline">Arcade Edition</p>
       </header>
-      <div class="start-spacer" aria-hidden="true"></div>
+      <div class="start-spacer skin-picker" role="group" aria-label="Choose your bird">
+        <div class="skin-stage" id="skin-stage">
+          <button class="skin-arrow" id="btn-skin-prev" type="button" aria-label="Previous bird (Left arrow)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button class="skin-arrow" id="btn-skin-next" type="button" aria-label="Next bird (Right arrow)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+        <div class="skin-label" aria-live="polite">
+          <span class="skin-name" id="skin-name">Sunny</span>
+          <span class="skin-tagline" id="skin-tagline">The classic flyer</span>
+          <span class="skin-dots" id="skin-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        </div>
+      </div>
       <div class="card start-card">
         <div class="best-chip"><span>Personal best</span><strong id="start-best">0</strong></div>
         <div class="field">
@@ -91,7 +110,8 @@
           Install app
         </button>
       </div>
-      <p class="footnote">Space · ↑ · Click · Tap to flap &nbsp;|&nbsp; P to pause</p>
+      <p class="footnote">Space · ↑ · Click · Tap to flap &nbsp;|&nbsp; ← → choose bird</p>
+      <p class="credit">Developed &amp; built by <strong>Hasnain Maqsood</strong></p>
     </section>
 
     <!-- Get ready -->
@@ -172,7 +192,9 @@
           <li>Fly through the gaps. Each pipe you pass scores a point.</li>
           <li>Every 10 points the level rises: pipes get faster, gaps get tighter, and some start to move.</li>
           <li>Earn medals at 10, 20, 30 and 50 points.</li>
+          <li>Pick Sunny, Blaze or Frost with the arrows on the main menu. Every bird flies the same; only the style changes.</li>
         </ul>
+        <p class="help-credit">Developed &amp; built by <strong>Hasnain Maqsood</strong></p>
         <button class="btn btn-primary" id="btn-close-help" type="button">Got it</button>
       </div>
     </section>

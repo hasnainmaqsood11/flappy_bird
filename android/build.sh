@@ -18,7 +18,7 @@ ROOT="$(cd "$HERE/.." && pwd)"
 BT="${ANDROID_BUILD_TOOLS:?set ANDROID_BUILD_TOOLS}"
 JAR="${ANDROID_JAR:?set ANDROID_JAR}"
 VERSION_CODE="${VERSION_CODE:-1}"
-VERSION_NAME="${VERSION_NAME:-1.1.0}"
+VERSION_NAME="${VERSION_NAME:-1.2.0}"
 OUT="$HERE/build"
 KEYDIR="$HERE/keystore"
 
@@ -64,7 +64,7 @@ if [ ! -f "$KEYDIR/release.jks" ]; then
   keytool -genkeypair -keystore "$KEYDIR/release.jks" -alias flappysky \
     -keyalg RSA -keysize 2048 -validity 10000 \
     -storepass "$PASS" -keypass "$PASS" \
-    -dname "CN=Harry, OU=Flappy Sky, O=Harry, C=PK" >/dev/null 2>&1
+    -dname "CN=Hasnain Maqsood, OU=Flappy Sky, O=Hasnain Maqsood, C=PK" >/dev/null 2>&1
   printf 'storePassword=%s\nkeyAlias=flappysky\n' "$PASS" > "$KEYDIR/keystore.properties"
 fi
 PASS="$(grep '^storePassword=' "$KEYDIR/keystore.properties" | cut -d= -f2)"

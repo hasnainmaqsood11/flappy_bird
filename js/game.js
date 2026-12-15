@@ -9,6 +9,7 @@ import { WORLD, difficultyFor, medalFor } from './config.js';
 import { Storage } from './storage.js';
 import { AudioManager } from './audio.js';
 import { Bird } from './player.js';
+import { SKINS, skinById, skinIndex } from './skins.js';
 import { PipeManager } from './obstacles.js';
 import { Background } from './background.js';
 import { Effects } from './effects.js';
@@ -38,6 +39,9 @@ class Game {
     this.settings = Storage.getSettings();
     this.audio = new AudioManager(this.settings);
     this.bird = new Bird();
+    this.skin = skinById(this.settings.skin);
+    this.bird.setSkin(this.skin);
+    this.trailTimer = 0;
     this.pipes = new PipeManager();
     this.bg = new Background();
     this.fx = new Effects();
@@ -96,7 +100,12 @@ class Game {
 
     playIntro().then(() => {
       this.introActive = false;
-      if (this.ui.current === 'start') this.ui.showScreen('start');
+      if (this.ui.current === 'start') {
+        this.ui.showScreen('start');
+        this.ui.animateLogo();
+        this.fx.burst(this.bird.x, this.bird.y, this.skin.burst, 18, 180);
+        this.bird.celebrate();
+      }
     });
 
     this.frame = this.frame.bind(this);
@@ -119,6 +128,8 @@ class Game {
     ui.on('toggle-sound', () => this.toggleSound());
     ui.on('toggle-music', () => this.toggleMusic());
     ui.on('toggle-fullscreen', () => this.toggleFullscreen());
+    ui.on('skin-prev', () => this.changeSkin(-1));
+    ui.on('skin-next', () => this.changeSkin(1));
     ui.on('leaderboard', () => this.openModal('leaderboard'));
     ui.on('help', () => this.openModal('help'));
     ui.on('close-modal', () => this.closeModal());
@@ -209,6 +220,21 @@ class Game {
     this.ui.setMusic(this.settings.music);
     this.ui.setFullscreen(false, this.fullscreenSupported);
     this.ui.setStartInfo({ best: this.best, name: this.settings.name });
+    this.ui.setSkin(this.skin, skinIndex(this.skin.id));
+  }
+
+  changeSkin(direction) {
+    if (this.state !== STATE.MENU) return;
+    const index = (skinIndex(this.skin.id) + direction + SKINS.length) % SKINS.length;
+    this.skin = SKINS[index];
+    this.bird.setSkin(this.skin);
+    this.bird.celebrate();
+    this.settings = Storage.saveSettings({ skin: this.skin.id });
+    this.ui.setSkin(this.skin, index, direction);
+    this.fx.burst(this.bird.x, this.bird.y, this.skin.burst, 24, 230);
+    this.fx.ring(this.bird.x, this.bird.y, 'rgba(255,255,255,0.9)', 24, 120);
+    this.audio.unlock();
+    this.audio.flap();
   }
 
   /* =============================================================== layout */
@@ -268,6 +294,7 @@ class Game {
     if (ratio && ratio > 0.2 && ratio < 0.8) this.menuBirdRatio = ratio;
     this.bird.x = this.width / 2;
     this.bird.baseY = this.height * this.menuBirdRatio;
+    this.bird.targetScale = 1.75;
   }
 
   /* ======================================================== state machine */
@@ -283,6 +310,7 @@ class Game {
     this.pipes.reset(this.width, this.groundY);
     this.fx.reset();
     this.bird.reset(this.width / 2, this.height * this.menuBirdRatio);
+    this.bird.targetScale = 1.75;
     this.ui.setCountdown(null);
     this.ui.setHudVisible(false);
     this.ui.setPauseEnabled(false);
@@ -307,6 +335,9 @@ class Game {
     this.pipes.reset(this.width, this.groundY);
     this.fx.reset();
     this.bird.reset(this.width * WORLD.BIRD_X_RATIO, this.groundY * 0.45);
+    this.bird.scale = 1.4;
+    this.bird.targetScale = 1;
+    this.trailTimer = 0;
     this.bg.randomizeTime();
 
     this.ui.setScore(0);
@@ -384,6 +415,7 @@ class Game {
     this.ui.setScore(this.score, true);
     this.audio.score();
     this.fx.scoreBurst(this.bird.x + 18, this.bird.y - 10);
+    this.fx.floatText(this.bird.x + 34, this.bird.y - 34, '+1');
 
     const next = difficultyFor(this.score);
     if (next.level > this.level) {
@@ -391,12 +423,16 @@ class Game {
       this.ui.setLevel(this.level);
       this.ui.toast(`Level ${this.level}!`);
       this.audio.levelUp();
+      this.fx.ring(this.bird.x, this.bird.y, '#fff38a', 20, 260);
+      this.fx.ring(this.bird.x, this.bird.y, '#ffffff', 10, 200);
+      this.fx.burst(this.bird.x, this.bird.y, this.skin.burst, 20, 260);
     }
     this.diff = next;
 
     if (!this.bestAnnounced && this.best > 0 && this.score === this.best + 1) {
       this.bestAnnounced = true;
       this.ui.toast('New best!');
+      this.fx.burst(this.bird.x, this.bird.y, ['#ff3d5a', '#ffd23f', '#ffffff'], 26, 280);
     }
   }
 
@@ -444,7 +480,10 @@ class Game {
     this.ui.setHudVisible(false);
     this.ui.showGameOver(this.overData);
     this.audio.gameOver();
-    if (this.overData.isNewBest) this.audio.newBest();
+    if (this.overData.isNewBest) {
+      this.audio.newBest();
+      this.fx.confetti(this.width);
+    }
     this.audio.duck(true);
   }
 
@@ -578,6 +617,13 @@ class Game {
           this.pause();
         }
         break;
+      case 'ArrowLeft':
+      case 'ArrowRight':
+        if (this.state === STATE.MENU && this.ui.current === 'start') {
+          e.preventDefault();
+          this.changeSkin(code === 'ArrowLeft' ? -1 : 1);
+        }
+        break;
       case 'KeyM':
         this.toggleSound();
         break;
@@ -632,6 +678,12 @@ class Game {
 
       case STATE.PLAYING: {
         this.bird.update(dt, 0);
+        this.trailTimer -= dt;
+        if (this.trailTimer <= 0) {
+          this.trailTimer = this.skin.trail === 'puff' ? 0.07 : 0.03;
+          const tail = this.bird.tailPosition();
+          this.fx.trail(tail.x, tail.y, this.skin.trail);
+        }
         const passed = this.pipes.update(dt, this.diff, this.bird.x);
         if (passed) this.addScore(passed);
         if (this.pipes.collides(this.bird)) this.crash('pipe');

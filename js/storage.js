@@ -48,6 +48,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   muted: false,
   music: true,
   name: 'Player',
+  skin: 'sunny',
 });
 
 export const Storage = {
@@ -109,6 +110,7 @@ export const Storage = {
       muted: Boolean(merged.muted),
       music: Boolean(merged.music),
       name: sanitizeName(merged.name),
+      skin: typeof merged.skin === 'string' ? merged.skin.slice(0, 20) : 'sunny',
     };
   },
 

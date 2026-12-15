@@ -3,7 +3,7 @@
  * Pooled particles, screen shake and flash for game feel.
  */
 
-const MAX_PARTICLES = 220;
+const MAX_PARTICLES = 360;
 
 export class Effects {
   constructor() {
@@ -39,6 +39,9 @@ export class Effects {
     p.type = props.type || 'circle';
     p.rotation = props.rotation ?? 0;
     p.spin = props.spin ?? 0;
+    p.grow = props.grow ?? 0;
+    p.text = props.text ?? '';
+    p.stroke = props.stroke ?? null;
     this.particles.push(p);
   }
 
@@ -53,6 +56,92 @@ export class Effects {
         life: 0.35 + Math.random() * 0.2,
         size: 2.5 + Math.random() * 3,
         color: 'rgba(255,255,255,0.85)',
+      });
+    }
+  }
+
+  /** Per-skin trail behind the bird while flying. */
+  trail(x, y, type) {
+    if (type === 'ember') {
+      this.emit({
+        x: x + (Math.random() - 0.5) * 6,
+        y: y + (Math.random() - 0.5) * 6,
+        vx: -40 - Math.random() * 50,
+        vy: -30 - Math.random() * 50,
+        drag: 1.5,
+        life: 0.35 + Math.random() * 0.25,
+        size: 1.8 + Math.random() * 2.6,
+        color: Math.random() < 0.5 ? '#ffb020' : '#ff5a3c',
+      });
+    } else if (type === 'ice') {
+      this.emit({
+        x: x + (Math.random() - 0.5) * 8,
+        y: y + (Math.random() - 0.5) * 8,
+        vx: -50 - Math.random() * 40,
+        vy: (Math.random() - 0.5) * 30,
+        drag: 1.2,
+        life: 0.4 + Math.random() * 0.3,
+        size: 1.6 + Math.random() * 2,
+        color: Math.random() < 0.5 ? '#ffffff' : '#a5e8ff',
+        type: 'star',
+        spin: (Math.random() - 0.5) * 8,
+      });
+    } else {
+      this.emit({
+        x, y,
+        vx: -60 - Math.random() * 40,
+        vy: (Math.random() - 0.5) * 20,
+        drag: 2,
+        life: 0.3 + Math.random() * 0.2,
+        size: 1.5 + Math.random() * 2,
+        color: 'rgba(255,255,255,0.7)',
+      });
+    }
+  }
+
+  /** Colourful pop around the bird (skin pick, level up). */
+  burst(x, y, colors, count = 22, speed = 220) {
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + Math.random() * 0.3;
+      const v = speed * (0.5 + Math.random() * 0.6);
+      this.emit({
+        x, y,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v,
+        drag: 3.2,
+        life: 0.5 + Math.random() * 0.35,
+        size: 2 + Math.random() * 3,
+        color: colors[i % colors.length],
+        type: i % 2 ? 'star' : 'circle',
+        spin: (Math.random() - 0.5) * 12,
+      });
+    }
+  }
+
+  ring(x, y, color, size = 18, grow = 140) {
+    this.emit({ x, y, life: 0.55, size, grow, color, stroke: color, type: 'ring' });
+  }
+
+  floatText(x, y, text, color = '#ffffff') {
+    this.emit({ x, y, vy: -70, drag: 1.4, life: 0.8, size: 22, text, color, type: 'text' });
+  }
+
+  confetti(width) {
+    const colors = ['#ff3d5a', '#ffd23f', '#4fc23f', '#5ccbf4', '#b06cff', '#ffffff'];
+    for (let i = 0; i < 90; i++) {
+      this.emit({
+        x: Math.random() * width,
+        y: -20 - Math.random() * 160,
+        vx: (Math.random() - 0.5) * 80,
+        vy: 80 + Math.random() * 120,
+        gravity: 160,
+        drag: 0.6,
+        life: 2.2 + Math.random() * 1.2,
+        size: 3 + Math.random() * 3,
+        color: colors[i % colors.length],
+        type: 'confetti',
+        rotation: Math.random() * Math.PI,
+        spin: (Math.random() - 0.5) * 16,
       });
     }
   }
@@ -130,6 +219,7 @@ export class Effects {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.rotation += p.spin * dt;
+      if (p.grow) p.size += p.grow * dt;
     }
 
     if (this.shake > 0) {
@@ -152,6 +242,35 @@ export class Effects {
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
         ctx.fill();
+      } else if (p.type === 'ring') {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.strokeStyle = p.stroke;
+        ctx.lineWidth = 4 * (p.life / p.maxLife) + 1;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (p.type === 'text') {
+        const t = 1 - p.life / p.maxLife;
+        const pop = t < 0.15 ? 0.6 + (t / 0.15) * 0.6 : 1.2 - Math.min(0.2, (t - 0.15));
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.scale(pop, pop);
+        ctx.font = `400 ${p.size}px "Lilita One", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = '#2a1a0b';
+        ctx.strokeText(p.text, 0, 0);
+        ctx.fillText(p.text, 0, 0);
+        ctx.restore();
+      } else if (p.type === 'confetti') {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rotation);
+        ctx.scale(1, Math.abs(Math.cos(p.rotation * 1.7)) * 0.8 + 0.2);
+        ctx.fillRect(-p.size, -p.size * 0.5, p.size * 2, p.size);
+        ctx.restore();
       } else {
         ctx.save();
         ctx.translate(p.x, p.y);

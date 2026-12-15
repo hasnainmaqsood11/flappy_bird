@@ -164,7 +164,7 @@ Everything is stored locally under the `flappy-premium:` prefix in `localStorage
 
 ## Credits and licences
 
-- Game code: MIT.
+- Game design and code: **Hasnain Maqsood** (MIT licence).
 - Fonts: [Lilita One](https://fonts.google.com/specimen/Lilita+One) and [Fredoka](https://fonts.google.com/specimen/Fredoka), SIL Open Font License 1.1 (see `assets/fonts/OFL-LICENSE.txt`).
 - All artwork is drawn in code, and all sounds are synthesized at runtime.
 
@@ -172,7 +172,7 @@ Flappy Sky is an original homage to the "flappy" genre. It contains no assets fr
 
 ## Android app (APK)
 
-The `android/` folder wraps the game in a small native Android app (fullscreen WebView, fully offline, back-button support). It opens with the "Powered by Harry" intro.
+The `android/` folder wraps the game in a small native Android app (fullscreen WebView, fully offline, back-button support). It opens with the "Developed & Built by Hasnain Maqsood" intro.
 
 **Automatic builds:** `.github/workflows/android-apk.yml` builds a signed APK on GitHub's servers every time you push to `main`. The APK appears under the repository's **Releases → apk-latest**, and the direct download link is:
 

@@ -6,7 +6,7 @@
  * precached file changes; the old cache is removed on activate.
  */
 
-const VERSION = 'v1.1.0';
+const VERSION = 'v1.2.0';
 const CACHE_NAME = `flappy-sky-${VERSION}`;
 
 const PRECACHE = [
@@ -26,6 +26,7 @@ const PRECACHE = [
   './js/pwa.js',
   './js/platform.js',
   './js/intro.js',
+  './js/skins.js',
   './assets/fonts/lilita-one-latin-400-normal.woff2',
   './assets/fonts/fredoka-latin-500-normal.woff2',
   './assets/fonts/fredoka-latin-700-normal.woff2',

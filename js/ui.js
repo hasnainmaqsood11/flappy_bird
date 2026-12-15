@@ -58,6 +58,11 @@ export class UI {
       lbList: $('leaderboard-list'),
       lbEmpty: $('leaderboard-empty'),
       lbClear: $('btn-clear-leaderboard'),
+      skinLabel: document.querySelector('.skin-label'),
+      skinName: $('skin-name'),
+      skinTagline: $('skin-tagline'),
+      skinDots: $('skin-dots'),
+      logo: document.querySelector('.logo-title'),
     };
 
     this.bindButtons();
@@ -93,6 +98,8 @@ export class UI {
       'btn-sound': 'toggle-sound',
       'btn-music': 'toggle-music',
       'btn-fullscreen': 'toggle-fullscreen',
+      'btn-skin-prev': 'skin-prev',
+      'btn-skin-next': 'skin-next',
     };
     for (const [id, event] of Object.entries(map)) {
       const btn = $(id);
@@ -154,7 +161,7 @@ export class UI {
 
   /** Returns the vertical centre of the empty area on the start screen. */
   startSpacerCenter() {
-    const spacer = this.screens.start.querySelector('.start-spacer');
+    const spacer = this.screens.start.querySelector('.skin-stage') || this.screens.start.querySelector('.start-spacer');
     if (!spacer) return null;
     const appRect = this.app.getBoundingClientRect();
     const r = spacer.getBoundingClientRect();
@@ -277,6 +284,29 @@ export class UI {
       void c.offsetWidth;
       c.classList.add('is-tick');
     }
+  }
+
+  /* -------------------------------------------------------------- skins */
+
+  setSkin(skin, index, direction = 0) {
+    const { skinLabel, skinName, skinTagline, skinDots } = this.el;
+    skinName.textContent = skin.name;
+    skinTagline.textContent = skin.tagline;
+    [...skinDots.children].forEach((dot, i) => dot.classList.toggle('is-active', i === index));
+    skinLabel.classList.remove('is-swap-next', 'is-swap-prev');
+    if (direction) {
+      void skinLabel.offsetWidth;
+      skinLabel.classList.add(direction > 0 ? 'is-swap-next' : 'is-swap-prev');
+    }
+  }
+
+  /** Bounces the logo in (used once after the intro). */
+  animateLogo() {
+    const logo = this.el.logo;
+    if (!logo) return;
+    logo.classList.remove('is-entering');
+    void logo.offsetWidth;
+    logo.classList.add('is-entering');
   }
 
   /* --------------------------------------------------------- game over */

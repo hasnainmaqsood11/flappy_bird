@@ -54,7 +54,7 @@ jobs:
           export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/34.0.0"
           export ANDROID_JAR="$ANDROID_HOME/platforms/android-34/android.jar"
           export VERSION_CODE="${{ github.run_number }}"
-          export VERSION_NAME="1.1.${{ github.run_number }}"
+          export VERSION_NAME="1.2.${{ github.run_number }}"
           bash android/build.sh
           cp "android/build/FlappySky-v$VERSION_NAME.apk" FlappySky.apk
 
@@ -72,4 +72,4 @@ jobs:
           gh release create apk-latest FlappySky.apk \
             --target "${{ github.sha }}" \
             --title "Flappy Sky APK (build ${{ github.run_number }})" \
-            --notes "Download **FlappySky.apk**, open it on your Android phone and allow installs from this source. Version 1.1.${{ github.run_number }}."
+            --notes "Download **FlappySky.apk**, open it on your Android phone and allow installs from this source. Version 1.2.${{ github.run_number }}."
