@@ -3,8 +3,11 @@
  * Service worker registration and the "Install app" prompt.
  */
 
+import { IS_ANDROID_APP } from './platform.js';
+
 export function registerServiceWorker({ onOfflineReady } = {}) {
-  if (!('serviceWorker' in navigator)) return;
+  // The Android app ships every file inside the APK, so it needs no service worker.
+  if (IS_ANDROID_APP || !('serviceWorker' in navigator)) return;
   const secure = window.isSecureContext || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   if (!secure) return;
 
@@ -35,6 +38,7 @@ export function registerServiceWorker({ onOfflineReady } = {}) {
 
 export function setupInstallPrompt(onAvailabilityChange) {
   let deferred = null;
+  if (IS_ANDROID_APP) return async () => false;
 
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault();

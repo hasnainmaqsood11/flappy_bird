@@ -169,3 +169,22 @@ Everything is stored locally under the `flappy-premium:` prefix in `localStorage
 - All artwork is drawn in code, and all sounds are synthesized at runtime.
 
 Flappy Sky is an original homage to the "flappy" genre. It contains no assets from the original Flappy Bird.
+
+## Android app (APK)
+
+The `android/` folder wraps the game in a small native Android app (fullscreen WebView, fully offline, back-button support). It opens with the "Powered by Harry" intro.
+
+**Automatic builds:** `.github/workflows/android-apk.yml` builds a signed APK on GitHub's servers every time you push to `main`. The APK appears under the repository's **Releases → apk-latest**, and the direct download link is:
+
+```
+https://github.com/<user>/<repo>/releases/latest/download/FlappySky.apk
+```
+
+You can also start a build by hand: **Actions → Build Android APK → Run workflow**.
+
+**Keeping one signing key (optional, recommended):** without the two secrets below, each build is signed with a new one-time key, so a new APK will not install over an older one (uninstall first). To sign every build with the same key, add these in **Settings → Secrets and variables → Actions**:
+
+- `KEYSTORE_BASE64`: your `release.jks` file, base64-encoded (alias `flappysky`)
+- `KEYSTORE_PASSWORD`: its password
+
+**Local build:** see the comments in `android/build.sh` (needs JDK 11+ and Android build-tools 34).

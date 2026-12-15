@@ -3,6 +3,8 @@
  * Entry point: game state machine, main loop, input and layout.
  */
 
+import { IS_ANDROID_APP } from './platform.js';
+import { playIntro } from './intro.js';
 import { WORLD, difficultyFor, medalFor } from './config.js';
 import { Storage } from './storage.js';
 import { AudioManager } from './audio.js';
@@ -63,7 +65,8 @@ class Game {
     this.needsRender = true;
     this.menuBirdRatio = 0.42;
 
-    this.fullscreenSupported = Boolean(
+    this.introActive = Boolean(document.getElementById('intro'));
+    this.fullscreenSupported = !IS_ANDROID_APP && Boolean(
       document.fullscreenEnabled || document.webkitFullscreenEnabled,
     );
 
@@ -78,6 +81,23 @@ class Game {
     if (new URLSearchParams(location.search).has('debug')) {
       window.__flappy = this;
     }
+
+    // Android back button: returns true when the game handled it,
+    // false to let the app close.
+    window.flappyBack = () => this.handleBack();
+    window.flappyAppPause = () => {
+      this.autoPause();
+      this.audio.suspend();
+    };
+    window.flappyAppResume = () => {
+      this.lastFrame = 0;
+      this.audio.resume();
+    };
+
+    playIntro().then(() => {
+      this.introActive = false;
+      if (this.ui.current === 'start') this.ui.showScreen('start');
+    });
 
     this.frame = this.frame.bind(this);
     requestAnimationFrame(this.frame);
@@ -490,7 +510,33 @@ class Game {
     return t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement;
   }
 
+  handleBack() {
+    if (this.introActive) return false;
+    if (this.ui.current === 'leaderboard' || this.ui.current === 'help') {
+      this.closeModal();
+      return true;
+    }
+    switch (this.state) {
+      case STATE.PLAYING:
+      case STATE.READY:
+      case STATE.RESUMING:
+        this.pause();
+        return true;
+      case STATE.PAUSED:
+        this.resume();
+        return true;
+      case STATE.DYING:
+        return true;
+      case STATE.OVER:
+        this.enterMenu();
+        return true;
+      default:
+        return false;
+    }
+  }
+
   onKeyDown(e) {
+    if (this.introActive) return;
     if (this.isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     const code = e.code;
     const focused = document.activeElement;
