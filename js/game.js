@@ -6,6 +6,10 @@
 import { IS_ANDROID_APP } from './platform.js';
 import { playIntro } from './intro.js';
 import { WORLD, difficultyFor, medalFor } from './config.js';
+
+/** World height in wide view: the world is this tall and as wide as the window. */
+const WIDE_HEIGHT = 700;
+const WIDE_MAX_RATIO = 21 / 9;
 import { Storage } from './storage.js';
 import { AudioManager } from './audio.js';
 import { Bird } from './player.js';
@@ -299,35 +303,48 @@ class Game {
     }
     this.layoutSize = { w: vw, h: window.innerHeight };
     const landscape = vw > window.innerHeight;
-    const vh = Math.max(1, window.innerHeight - (landscape && !this.isFullscreen() ? 24 : 0));
-    const minAspect = WORLD.MIN_HEIGHT / WORLD.WIDTH;
-    const maxAspect = WORLD.MAX_HEIGHT / WORLD.WIDTH;
-    const aspect = vh / vw;
-    const target = Math.min(maxAspect, Math.max(minAspect, aspect));
-
-    let cssW;
-    let cssH;
-    if (aspect > target) {
-      cssW = vw;
-      cssH = vw * target;
-    } else {
-      cssH = vh;
-      cssW = vh / target;
-    }
-    cssW = Math.floor(cssW);
-    cssH = Math.floor(cssH);
-
-    const scale = cssW / WORLD.WIDTH;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const prevGround = this.groundY;
+    let cssW;
+    let cssH;
 
-    this.height = Math.round(WORLD.WIDTH * (cssH / cssW));
+    // Wide view: on a landscape screen the world grows sideways and fills
+    // the whole window. The bird, pipes and gaps keep their size; only more
+    // sky is shown. Very wide windows stop at 21:9.
+    const wide = landscape;
+    if (wide) {
+      const vh = Math.max(1, window.innerHeight);
+      this.height = WIDE_HEIGHT;
+      this.width = Math.round(Math.min(WIDE_HEIGHT * WIDE_MAX_RATIO, WIDE_HEIGHT * (vw / vh)));
+      cssH = Math.floor(vh);
+      cssW = Math.min(vw, Math.floor(cssH * (this.width / this.height)));
+    } else {
+      const vh = Math.max(1, window.innerHeight - (landscape && !this.isFullscreen() ? 24 : 0));
+      const minAspect = WORLD.MIN_HEIGHT / WORLD.WIDTH;
+      const maxAspect = WORLD.MAX_HEIGHT / WORLD.WIDTH;
+      const aspect = vh / vw;
+      const target = Math.min(maxAspect, Math.max(minAspect, aspect));
+      if (aspect > target) {
+        cssW = vw;
+        cssH = vw * target;
+      } else {
+        cssH = vh;
+        cssW = vh / target;
+      }
+      cssW = Math.floor(cssW);
+      cssH = Math.floor(cssH);
+      this.width = WORLD.WIDTH;
+      this.height = Math.round(WORLD.WIDTH * (cssH / cssW));
+    }
+    this.wide = wide;
+
+    const scale = cssW / this.width;
     this.groundY = this.height - WORLD.GROUND_HEIGHT;
     this.canvas.width = Math.round(cssW * dpr);
     this.canvas.height = Math.round(cssH * dpr);
-    this.renderScale = this.canvas.width / WORLD.WIDTH;
+    this.renderScale = this.canvas.width / this.width;
 
-    this.ui.setLayout({ width: cssW, height: cssH, scale, framed: cssW < vw - 1, compact: this.height < 740 });
+    this.ui.setLayout({ width: cssW, height: cssH, scale, framed: cssW < vw - 1, compact: this.height < 740, wide });
     this.bg.setSize(this.width, this.height, this.groundY, this.renderScale);
     this.pipes.resize(this.width, this.groundY);
 
@@ -417,7 +434,7 @@ class Game {
 
   beginFlight() {
     this.state = STATE.PLAYING;
-    this.pipes.prime();
+    this.pipes.prime(this.diff, this.bird.x);
     this.ui.showScreen(null, { focus: false });
   }
 
