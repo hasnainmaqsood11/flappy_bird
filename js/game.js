@@ -75,6 +75,8 @@ class Game {
     this.menuBirdRatio = 0.42;
 
     this.introActive = Boolean(document.getElementById('intro'));
+    // True while the website's landing page covers the game (landing.js).
+    this.suspended = false;
     this.fullscreenSupported = !IS_ANDROID_APP && Boolean(
       document.fullscreenEnabled || document.webkitFullscreenEnabled,
     );
@@ -141,6 +143,9 @@ class Game {
     ui.on('leaderboard', () => this.openModal('leaderboard'));
     ui.on('help', () => this.openModal('help'));
     ui.on('close-modal', () => this.closeModal());
+    ui.on('home', () => this.goHome());
+    window.addEventListener('flappy:request-home', () => this.goHome());
+    window.addEventListener('flappy:resume', () => this.resumeFromHome());
     ui.on('name', (name) => {
       this.settings = Storage.saveSettings({ name });
       this.ui.setStartInfo({ best: this.best, name: this.settings.name });
@@ -187,7 +192,8 @@ class Game {
     document.addEventListener(
       'touchmove',
       (e) => {
-        if (e.target instanceof Element && e.target.closest('.leaderboard')) return;
+        // The leaderboard list and the landing page scroll; nothing else does.
+        if (e.target instanceof Element && e.target.closest('.leaderboard, .landing')) return;
         e.preventDefault();
       },
       { passive: false },
@@ -227,6 +233,30 @@ class Game {
     };
     document.addEventListener('fullscreenchange', onFullscreen);
     document.addEventListener('webkitfullscreenchange', onFullscreen);
+  }
+
+  /** "Back to home" (website): pause a run and hand over to the landing page. */
+  goHome() {
+    if (this.suspended) return;
+    if (this.isFlightState() || this.state === STATE.RESUMING) this.pause();
+    if (this.ui.current === 'leaderboard' || this.ui.current === 'help') this.closeModal();
+    this.suspended = true;
+    this.audio.suspend();
+    window.dispatchEvent(new CustomEvent('flappy:home'));
+  }
+
+  /** The landing page handed the screen back to the game. */
+  resumeFromHome() {
+    const wasSuspended = this.suspended;
+    this.suspended = false;
+    this.lastFrame = 0;
+    this.needsRender = true;
+    this.audio.resume();
+    if (wasSuspended && this.state === STATE.MENU && this.ui.current === 'start') {
+      this.ui.showScreen('start');
+      this.ui.animateLogo();
+      this.bird.celebrate();
+    }
   }
 
   syncSettingsUI() {
@@ -609,7 +639,7 @@ class Game {
   }
 
   onKeyDown(e) {
-    if (this.introActive) return;
+    if (this.introActive || this.suspended) return;
     if (this.isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     const code = e.code;
     const focused = document.activeElement;
@@ -686,7 +716,7 @@ class Game {
     const dt = Math.min((now - this.lastFrame) / 1000, WORLD.MAX_FRAME);
     this.lastFrame = now;
 
-    if (this.introCovering) return;
+    if (this.introCovering || this.suspended) return;
 
     if (this.state === STATE.PAUSED) {
       if (this.needsRender) this.render();

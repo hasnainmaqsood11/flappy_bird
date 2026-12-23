@@ -28,8 +28,143 @@
   <link rel="preload" href="assets/fonts/lilita-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/fredoka-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/landing.css">
+  <script src="js/boot.js"></script>
 </head>
 <body>
+  <!-- Landing page (website only; boot.js decides). The game loads when
+       "Start the game" is pressed. -->
+  <div class="landing" id="landing">
+    <div class="lp-sky" aria-hidden="true">
+      <div class="lp-layer lp-glows" data-depth="0.08">
+        <span class="lp-glow lp-glow-a"></span>
+        <span class="lp-glow lp-glow-b"></span>
+        <span class="lp-glow lp-glow-c"></span>
+      </div>
+      <div class="lp-layer lp-stars" id="lp-stars" data-depth="0.12"></div>
+      <div class="lp-layer lp-clouds" data-depth="0.3">
+        <span class="lp-cloud lp-cloud-1"></span>
+        <span class="lp-cloud lp-cloud-2"></span>
+        <span class="lp-cloud lp-cloud-3"></span>
+        <span class="lp-cloud lp-cloud-4"></span>
+        <span class="lp-cloud lp-cloud-5"></span>
+      </div>
+      <div class="lp-layer lp-pipes" data-depth="0.55">
+        <span class="lp-pipe lp-pipe-1"></span>
+        <span class="lp-pipe lp-pipe-2 lp-pipe-top"></span>
+        <span class="lp-pipe lp-pipe-3"></span>
+        <span class="lp-pipe lp-pipe-4 lp-pipe-top"></span>
+      </div>
+      <div class="lp-layer lp-flyers" id="lp-flyers" data-depth="0.85"></div>
+      <div class="lp-particles" id="lp-particles"></div>
+      <div class="lp-horizon"></div>
+    </div>
+
+    <header class="lp-nav">
+      <span class="lp-brand"><span class="lp-brand-dot" aria-hidden="true"></span>Flappy <b>Sky</b></span>
+      <a class="lp-nav-link" data-apk-link href="#" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0l-4.5-4.5M12 14l4.5-4.5M5 17v3h14v-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Android APK
+      </a>
+    </header>
+
+    <main class="lp-main">
+      <section class="lp-hero" aria-labelledby="lp-title">
+        <p class="lp-kicker lp-glass lp-reveal">Arcade Edition · Free · Plays offline</p>
+        <h1 class="lp-title" id="lp-title">
+          <span class="lp-word lp-word-1" data-text="Flappy">Flappy</span>
+          <span class="lp-word lp-word-2" data-text="Sky">Sky</span>
+        </h1>
+        <p class="lp-sub lp-reveal">Tap to flap, slip through the pipes and chase your best score. Three birds, rising levels and medals to earn.</p>
+        <div class="lp-cta lp-reveal">
+          <button class="lp-start" id="lp-start" type="button">
+            <span class="lp-start-glow" aria-hidden="true"></span>
+            <span class="lp-start-shine" aria-hidden="true"></span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+            <span class="lp-start-label">Start the game</span>
+          </button>
+          <a class="lp-apk lp-glass" data-apk-link href="#" rel="noopener">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0l-4.5-4.5M12 14l4.5-4.5M5 17v3h14v-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Download Android APK
+          </a>
+        </div>
+        <a class="lp-scroll" href="#lp-flock" aria-label="Scroll down">
+          <span></span>
+        </a>
+      </section>
+
+      <section class="lp-section" id="lp-flock" aria-labelledby="lp-flock-title">
+        <h2 class="lp-h2 lp-reveal" id="lp-flock-title">Meet the flock</h2>
+        <p class="lp-lead lp-reveal">Every bird flies the same. Only the style changes.</p>
+        <div class="lp-grid lp-grid-3" id="lp-flock-cards"></div>
+      </section>
+
+      <section class="lp-section" aria-labelledby="lp-feat-title">
+        <h2 class="lp-h2 lp-reveal" id="lp-feat-title">Why you will keep playing</h2>
+        <div class="lp-grid lp-grid-4">
+          <article class="lp-card lp-glass lp-reveal">
+            <span class="lp-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1-6 6h-.6a6 6 0 0 1-4.8-2.4L4.6 14.4a1.6 1.6 0 0 1 2.5-2L9 14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <h3>One-tap controls</h3>
+            <p>Tap, click or press Space to flap. Easy to learn, hard to master.</p>
+          </article>
+          <article class="lp-card lp-glass lp-reveal">
+            <span class="lp-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 18l5-6 4 3 7-9M15 6h5v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <h3>Rising levels</h3>
+            <p>Every 10 points the pipes speed up, the gaps tighten and some start to move.</p>
+          </article>
+          <article class="lp-card lp-glass lp-reveal">
+            <span class="lp-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 9.5L6 3h4l2 4 2-4h4l-2.5 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+            </span>
+            <h3>Medals &amp; leaderboard</h3>
+            <p>Earn bronze, silver, gold and platinum, and climb your local leaderboard.</p>
+          </article>
+          <article class="lp-card lp-glass lp-reveal">
+            <span class="lp-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8 15.5a6 6 0 0 1 8 0M12 19h.01" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+            </span>
+            <h3>Plays offline</h3>
+            <p>Install it from your browser or get the Android app, then play anywhere.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="lp-section lp-contact-wrap" aria-labelledby="lp-contact-title">
+        <div class="lp-contact lp-glass lp-reveal">
+          <h2 class="lp-h2" id="lp-contact-title">Want to build something like this?</h2>
+          <p class="lp-lead">Contact me for custom games, websites and collaborations.</p>
+          <div class="lp-socials" id="lp-socials">
+            <a class="lp-social lp-social-email" data-contact="email" href="#" rel="noopener">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 7l8 6 8-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+              <span>Email Me</span>
+            </a>
+            <a class="lp-social lp-social-whatsapp" data-contact="whatsapp" href="#" rel="noopener">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5l1.2-4A8 8 0 1 1 8.6 18.4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 9.2c.3 2.4 2.3 4.6 4.8 5.3l1.2-1.2 2 .9c-.2 1.1-1.1 1.9-2.2 1.8C11 15.6 8.4 13 8 9.4 7.9 8.3 8.7 7.4 9.8 7.2l.9 2z" fill="currentColor"/></svg>
+              <span>WhatsApp Me</span>
+            </a>
+            <a class="lp-social lp-social-github" data-contact="github" href="#" rel="noopener">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4 1.3-4-2-6-2.5m12 5v-3.4a3 3 0 0 0-.8-2.3c2.7-.3 5.5-1.3 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.3 4.3 0 0 0-.1-3.2s-1-.3-3.4 1.3a11.6 11.6 0 0 0-6 0C6.5 2.1 5.5 2.4 5.5 2.4a4.3 4.3 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 8.8c0 4.6 2.8 5.7 5.5 6a3 3 0 0 0-.8 2.3V22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>GitHub</span>
+            </a>
+            <a class="lp-social lp-social-instagram" data-contact="instagram" href="#" rel="noopener">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.2" cy="6.8" r="1.2" fill="currentColor"/></svg>
+              <span>Instagram</span>
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="lp-footer">
+      <p class="lp-credit">Developed with <span class="lp-heart" role="img" aria-label="love">❤️</span> by <strong class="lp-name">Hasnain Maqsood</strong></p>
+    </footer>
+  </div>
+  <div class="lp-curtain" id="lp-curtain" aria-hidden="true"></div>
+
   <div class="intro" id="intro" role="img" aria-label="Developed and built by Hasnain Maqsood">
     <div class="intro-particles" id="intro-particles" aria-hidden="true"></div>
     <span class="intro-glow" aria-hidden="true"></span>
@@ -53,6 +188,9 @@
     </div>
 
     <div class="hud-controls" id="hud-controls">
+      <button class="icon-btn" id="btn-home" type="button" aria-label="Back to home" title="Back to home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5L12 4.5l8 7M6.5 9.5V19.5h4.2v-5h2.6v5h4.2V9.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
       <button class="icon-btn" id="btn-pause" type="button" aria-label="Pause (P)" title="Pause (P)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path class="icon-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="icon-play" d="M8 5.5v13l11-6.5z"/></svg>
       </button>
@@ -231,6 +369,6 @@
     </noscript>
   </main>
 
-  <script type="module" src="js/game.js"></script>
+  <script type="module" src="js/landing.js"></script>
 </body>
 </html>

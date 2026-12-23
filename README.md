@@ -38,6 +38,13 @@ There are no frameworks, no build step and no external requests. Every font, ico
 - Fullscreen toggle where the browser supports it.
 - Strict Content-Security-Policy (`'self'` only).
 
+## Landing page (website)
+
+On the website, visitors first see an animated landing page (`css/landing.css`, `js/landing.js`): title, floating birds, pipes, clouds and stars, the three birds, features, a contact section and the developer credit. The game files load only when **Start the game** is pressed; the house button in the game (or the browser's Back button) returns to the landing page, pausing any run in progress.
+
+- The Android app and the installed PWA skip the landing page and open the game directly (`js/boot.js` decides before the page is drawn). Add `?play` to the URL to do the same on the website.
+- **Contact buttons:** edit `CONTACT` at the top of `js/landing.js`. An empty value shows that button as "Coming soon" instead of a dead link.
+
 ## Controls
 
 | Action | Desktop | Mobile |
