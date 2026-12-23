@@ -6,7 +6,7 @@
  * precached file changes; the old cache is removed on activate.
  */
 
-const VERSION = 'v1.4.4';
+const VERSION = 'v1.4.5';
 const CACHE_NAME = `flappy-sky-${VERSION}`;
 
 const PRECACHE = [
