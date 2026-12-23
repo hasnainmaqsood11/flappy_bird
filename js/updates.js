@@ -16,6 +16,14 @@
  *   the update. If the app has never seen a newer release (for example it
  *   has always been offline), it plays as usual.
  *
+ * In-app updates (apps with window.FlappyNative, see GameUpdater.java):
+ * the app itself downloads every new version of the game in the
+ * background, checks its signature and then asks the player to restart.
+ * Only when a build needs newer native code does it download the new APK,
+ * still inside the app, and open Android's installer. Nothing goes through
+ * the browser. Until the player restarts or installs, Play stays blocked,
+ * as before.
+ *
  * The CI workflow (.github/workflows/android-apk.yml) publishes every build
  * as the "apk-latest" release, with "Version x.y.z." in its notes. A release
  * only counts once its FlappySky.apk has finished uploading, so the
@@ -105,7 +113,8 @@ async function latestRelease() {
 function showBanner() {
   const banner = $('update-banner');
   if (!banner) return;
-  $('update-version').textContent = `Version ${state.required} is out. Update to keep playing.`;
+  // In-app updates write their own text (renderNative).
+  if (!native) $('update-version').textContent = `Version ${state.required} is out. Update to keep playing.`;
   banner.hidden = false;
   requestAnimationFrame(() => banner.classList.add('is-visible'));
 }
@@ -163,16 +172,182 @@ async function check() {
   }
 }
 
+/* ------------------------------------------------------ in-app updates */
+
+const native = IS_ANDROID_APP && typeof window.FlappyNative === 'object' ? window.FlappyNative : null;
+
+const ICONS = {
+  download: '<path d="M12 3v11m0 0l-4.5-4.5M12 14l4.5-4.5M5 17v3h14v-3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+  restart: '<path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+};
+
+const nativeState = { detail: { state: 'idle' }, dismissed: '' };
+
+function callNative(method) {
+  try {
+    native?.[method]?.();
+  } catch {
+    /* the bridge is gone (app closing) */
+  }
+}
+
+/** What each update state looks like, and what its button does. */
+function describe(d) {
+  const v = d.version ? `v${d.version}` : 'New version';
+  const pct = Number.isFinite(d.progress) ? `${d.progress}%` : '';
+  switch (d.state) {
+    case 'game-ready':
+      return {
+        icon: 'restart', title: 'Update ready!', text: `${v} is downloaded. Restart to play it.`,
+        button: 'Restart', action: 'restart', pill: 'Restart now', play: 'Restart to update',
+      };
+    case 'apk-required':
+      return {
+        icon: 'download', title: 'Update required!', text: `${v} needs a quick app update.`,
+        button: 'Update', action: 'downloadApk', pill: 'Update now', play: 'Update to play',
+      };
+    case 'apk-downloading':
+      return {
+        icon: 'download', title: 'Downloading update…', text: `${v} · ${pct || 'starting'}`,
+        button: pct || '…', action: null, pill: 'Downloading', pillSmall: pct, play: `Updating… ${pct}`,
+      };
+    case 'apk-ready':
+      return {
+        icon: 'download', title: 'Update downloaded', text: 'Tap Install, then open Flappy Sky again.',
+        button: 'Install', action: 'installApk', pill: 'Install update', play: 'Install to play',
+      };
+    case 'apk-permission':
+      return {
+        icon: 'download', title: 'One more step', text: 'Allow Flappy Sky to install updates, then come back.',
+        button: 'Allow', action: 'installApk', pill: 'Install update', play: 'Install to play',
+      };
+    case 'apk-failed':
+      return {
+        icon: 'download', title: 'Update failed', text: d.message || 'Check your connection and try again.',
+        button: 'Retry', action: 'downloadApk', pill: 'Update now', play: 'Update to play',
+      };
+    default:
+      return null;
+  }
+}
+
+function setPlayLabel(view) {
+  const play = $('btn-play');
+  if (!play) return;
+  if (state.playHtml === null) state.playHtml = play.innerHTML;
+  play.classList.toggle('is-update', Boolean(view));
+  play.innerHTML = view
+    ? `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[view.icon]}</svg>${view.play}`
+    : state.playHtml;
+}
+
+function renderNative(detail) {
+  const prev = nativeState.detail;
+  nativeState.detail = detail;
+  const view = describe(detail);
+  const pill = $('btn-update-pill');
+  const banner = $('update-banner');
+  const button = $('btn-update-download');
+
+  if (!view) {
+    state.required = null;
+    document.documentElement.classList.remove('update-required');
+    if (pill) pill.hidden = true;
+    setPlayLabel(null);
+    hideBanner();
+    return;
+  }
+
+  state.required = detail.version || 'update';
+  document.documentElement.classList.add('update-required');
+  $('update-title').textContent = view.title;
+  $('update-version').textContent = view.text;
+  $('update-pill-title').textContent = view.pill;
+  $('update-pill-version').textContent = view.pillSmall || (detail.version ? `v${detail.version}` : '');
+  for (const el of [pill, banner]) {
+    const svg = el?.querySelector('svg');
+    if (svg) svg.innerHTML = ICONS[view.icon];
+  }
+  if (button) {
+    button.textContent = view.button;
+    button.classList.toggle('is-busy', !view.action);
+    button.setAttribute('aria-disabled', view.action ? 'false' : 'true');
+  }
+  if (pill) pill.hidden = false;
+  setPlayLabel(view);
+
+  // Show the banner when something new happens, not on every progress tick.
+  const key = `${detail.state}|${detail.version || ''}`;
+  if (key !== `${prev.state}|${prev.version || ''}` && key !== nativeState.dismissed) showBanner();
+}
+
+function nativeAction() {
+  const view = describe(nativeState.detail);
+  if (view?.action) callNative(view.action);
+}
+
+function setupNative() {
+  let info = null;
+  try {
+    info = JSON.parse(native.getInfo());
+  } catch {
+    /* keep going without the version label */
+  }
+  const versionLabel = $('app-version');
+  if (versionLabel && info?.gameVersion) {
+    versionLabel.textContent = ` · v${info.gameVersion}`;
+    versionLabel.hidden = false;
+  }
+
+  // In the app every update button runs the in-app action, never a browser download.
+  for (const el of [$('btn-update-pill'), $('btn-update-download')]) {
+    if (!el) continue;
+    el.removeAttribute('href');
+    el.setAttribute('role', 'button');
+    el.tabIndex = 0;
+    el.addEventListener('click', (e) => {
+      e.preventDefault();
+      showBanner();
+      nativeAction();
+    });
+  }
+  $('btn-update-later')?.addEventListener('click', () => {
+    const d = nativeState.detail;
+    nativeState.dismissed = `${d.state}|${d.version || ''}`;
+    hideBanner();
+  });
+
+  window.addEventListener('flappy-native-update', (e) => renderNative(e.detail || { state: 'idle' }));
+  try {
+    renderNative(JSON.parse(native.getState()));
+  } catch {
+    /* no state yet */
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') callNative('check');
+  });
+  window.addEventListener('online', () => callNative('check'));
+}
+
+/** The game started on this version: tell the app to keep it. */
+export function reportBootOk() {
+  callNative('bootOk');
+}
+
 /* -------------------------------------------------------------- public */
 
-/** True when a newer APK is out: a new run must not start. */
+/** True when an update is waiting: a new run must not start. */
 export function isUpdateRequired() {
   return Boolean(state.required);
 }
 
-/** Starts the APK download in the browser and shows the banner again. */
+/** Runs the update: restart, in-app download or install; in old apps, the browser download. */
 export function openUpdateDownload() {
   showBanner();
+  if (native) {
+    nativeAction();
+    return;
+  }
   $('btn-update-download')?.click();
 }
 
@@ -187,6 +362,11 @@ export function setupApkDownloads() {
   if (!IS_ANDROID_APP) {
     const button = $('btn-get-apk');
     if (button) button.hidden = false;
+    return;
+  }
+
+  if (native) {
+    setupNative();
     return;
   }
 

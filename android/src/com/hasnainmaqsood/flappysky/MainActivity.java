@@ -8,11 +8,15 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -22,6 +26,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
@@ -34,6 +40,9 @@ import java.util.Map;
  * Game files are bundled in assets/www and served from a private HTTPS
  * origin, so ES modules, fonts and localStorage behave exactly as on the web
  * and the game works with no network connection.
+ *
+ * Game updates arrive inside the app (see GameUpdater): downloaded files are
+ * served instead of the bundled ones from the next start.
  */
 public class MainActivity extends Activity {
 
@@ -42,12 +51,32 @@ public class MainActivity extends Activity {
     private static final String ASSET_ROOT = "www";
     private static final String UPDATE_API_HOST = "api.github.com";
 
+    private static final long CHECK_EVERY_MS = 2 * 60 * 1000;
+    private static final long RESUME_GAP_MS = 20 * 1000;
+
     private WebView webView;
+    private GameUpdater updater;
+    private GameUpdater.Listener updateListener;
+    /** Folder of a downloaded game update, or null for the files in the APK. */
+    private File gameRoot;
+    private boolean pendingInstall;
+    private boolean resumed;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable periodicCheck = new Runnable() {
+        @Override
+        public void run() {
+            if (resumed && updater != null) updater.check();
+            handler.postDelayed(this, CHECK_EVERY_MS);
+        }
+    };
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        updater = GameUpdater.get(this);
+        gameRoot = updater.prepareRoot();
 
         Window window = getWindow();
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -80,10 +109,27 @@ public class MainActivity extends Activity {
 
         webView.setWebViewClient(new GameClient());
         webView.setWebChromeClient(new WebChromeClient());
+        webView.addJavascriptInterface(new NativeBridge(), "FlappyNative");
+        updateListener = new GameUpdater.Listener() {
+            @Override
+            public void onState(String json) {
+                if (webView != null) {
+                    webView.evaluateJavascript(
+                            "window.dispatchEvent(new CustomEvent('flappy-native-update',{detail:" + json + "}));", null);
+                }
+            }
+
+            @Override
+            public void onApkReady() {
+                installApk();
+            }
+        };
+        updater.setListener(updateListener);
 
         setContentView(webView);
         hideSystemBars();
         webView.loadUrl(START_URL);
+        updater.check();
     }
 
     private String versionName() {
@@ -124,8 +170,86 @@ public class MainActivity extends Activity {
 
     /* ----------------------------------------------------- lifecycle */
 
+    /* --------------------------------------------------------- updates */
+
+    /** Called from the game (window.FlappyNative). Runs on a background thread. */
+    private final class NativeBridge {
+        @JavascriptInterface
+        public String getInfo() {
+            return "{\"shell\":" + GameUpdater.SHELL_VERSION
+                    + ",\"apkCode\":" + updater.apkCode
+                    + ",\"apkVersion\":\"" + updater.apkName + "\""
+                    + ",\"game\":" + updater.activeBuild()
+                    + ",\"gameVersion\":\"" + GameUpdater.versionName(updater.activeBuild()) + "\"}";
+        }
+
+        @JavascriptInterface
+        public String getState() {
+            return updater.state();
+        }
+
+        @JavascriptInterface
+        public void check() {
+            updater.check();
+        }
+
+        /** The game started: keep this version (otherwise it is rolled back). */
+        @JavascriptInterface
+        public void bootOk() {
+            updater.bootOk();
+        }
+
+        /** Restarts the game on the newest downloaded files. */
+        @JavascriptInterface
+        public void restart() {
+            runOnUiThread(() -> {
+                if (!isFinishing()) recreate();
+            });
+        }
+
+        @JavascriptInterface
+        public void downloadApk() {
+            updater.downloadApk();
+        }
+
+        @JavascriptInterface
+        public void installApk() {
+            runOnUiThread(MainActivity.this::installApk);
+        }
+    }
+
+    /** Opens Android's installer on the downloaded APK. */
+    private void installApk() {
+        if (isFinishing() || !updater.apkFile().isFile()) return;
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            // First time only: Android asks the player to allow installs
+            // from this app. We continue when they come back.
+            pendingInstall = true;
+            updater.publishApkPermission();
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName())));
+            } catch (Exception e) {
+                pendingInstall = false;
+                updater.publishApkReady();
+            }
+            return;
+        }
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setDataAndType(ApkProvider.uri(), ApkProvider.MIME);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(intent);
+        } catch (Exception ignored) {
+            // No installer available: the banner keeps its Install button.
+        }
+        updater.publishApkReady();
+    }
+
     @Override
     protected void onPause() {
+        resumed = false;
+        handler.removeCallbacks(periodicCheck);
         if (webView != null) {
             webView.evaluateJavascript("window.flappyAppPause && window.flappyAppPause();", null);
             webView.onPause();
@@ -143,10 +267,21 @@ public class MainActivity extends Activity {
             webView.evaluateJavascript("window.flappyAppResume && window.flappyAppResume();", null);
         }
         hideSystemBars();
+        resumed = true;
+        if (pendingInstall) {
+            pendingInstall = false;
+            if (Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls()) installApk();
+            else updater.publishApkReady();
+        }
+        if (System.currentTimeMillis() - updater.lastCheck() > RESUME_GAP_MS) updater.check();
+        handler.removeCallbacks(periodicCheck);
+        handler.postDelayed(periodicCheck, CHECK_EVERY_MS);
     }
 
     @Override
     protected void onDestroy() {
+        handler.removeCallbacks(periodicCheck);
+        if (updater != null) updater.clearListener(updateListener);
         if (webView != null) {
             webView.stopLoading();
             webView.destroy();
@@ -191,7 +326,7 @@ public class MainActivity extends Activity {
             if (path.contains("..")) return notFound();
 
             try {
-                InputStream in = getAssets().open(ASSET_ROOT + path);
+                InputStream in = open(path);
                 String mime = mimeFor(path);
                 boolean text = mime.startsWith("text/") || mime.contains("javascript") || mime.contains("json") || mime.contains("svg");
                 WebResourceResponse response = new WebResourceResponse(mime, text ? "utf-8" : null, in);
@@ -227,6 +362,18 @@ public class MainActivity extends Activity {
             recreate();
             return true;
         }
+    }
+
+    /** A game file: from the downloaded update if there is one, else from the APK. */
+    private InputStream open(String path) throws IOException {
+        if (gameRoot != null) {
+            File f = new File(gameRoot, path.substring(1));
+            if (!f.getCanonicalPath().startsWith(gameRoot.getCanonicalPath() + File.separator)) {
+                throw new IOException("outside");
+            }
+            return new FileInputStream(f);
+        }
+        return getAssets().open(ASSET_ROOT + path);
     }
 
     private static WebResourceResponse notFound() {

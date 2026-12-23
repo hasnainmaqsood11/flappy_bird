@@ -1590,6 +1590,14 @@ input:focus-visible {
   touch-action: manipulation;
 }
 
+.update-download.is-busy {
+  pointer-events: none;
+  opacity: 0.85;
+  min-width: 3.6em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
 .update-download:active {
   transform: translateY(0.12em);
   box-shadow: 0 0.08em 0 var(--outline);

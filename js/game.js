@@ -21,7 +21,7 @@ import { Background } from './background.js';
 import { Effects } from './effects.js';
 import { UI } from './ui.js';
 import { registerServiceWorker, setupInstallPrompt } from './pwa.js';
-import { setupApkDownloads, isUpdateRequired, openUpdateDownload } from './updates.js';
+import { setupApkDownloads, isUpdateRequired, openUpdateDownload, reportBootOk } from './updates.js';
 
 const STATE = Object.freeze({
   MENU: 'menu',
@@ -864,6 +864,8 @@ class Game {
 function boot() {
   try {
     new Game();
+    // In the app: this version started fine, so keep it (see updates.js).
+    reportBootOk();
   } catch (err) {
     console.error('[flappy] Failed to start:', err);
     const app = document.getElementById('app');
