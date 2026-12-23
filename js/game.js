@@ -15,6 +15,7 @@ import { Background } from './background.js';
 import { Effects } from './effects.js';
 import { UI } from './ui.js';
 import { registerServiceWorker, setupInstallPrompt } from './pwa.js';
+import { setupApkDownloads } from './updates.js';
 
 const STATE = Object.freeze({
   MENU: 'menu',
@@ -150,6 +151,8 @@ class Game {
 
     const promptInstall = setupInstallPrompt((available) => ui.setInstallAvailable(available));
     ui.on('install', () => promptInstall());
+
+    setupApkDownloads();
 
     registerServiceWorker({
       onOfflineReady: () => ui.toast('Ready to play offline ✓', { info: true, duration: 2600 }),

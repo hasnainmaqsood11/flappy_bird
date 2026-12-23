@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START_URL = "https://" + HOST + "/index.html";
     private static final String ASSET_ROOT = "www";
+    private static final String UPDATE_API_HOST = "api.github.com";
 
     private WebView webView;
 
@@ -176,8 +177,13 @@ public class MainActivity extends Activity {
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             Uri uri = request.getUrl();
+            if ("https".equals(uri.getScheme()) && UPDATE_API_HOST.equals(uri.getHost())) {
+                // The only network call: the update check (js/updates.js)
+                // asks GitHub whether a newer APK has been released.
+                return null;
+            }
             if (!"https".equals(uri.getScheme()) || !HOST.equals(uri.getHost())) {
-                // The game is fully offline; never reach out to the network.
+                // The game itself is fully offline; never reach out elsewhere.
                 return notFound();
             }
             String path = uri.getPath();
