@@ -1589,3 +1589,8 @@ input:focus-visible {
   .apk-pill { animation: none; }
   .update-banner { transition: opacity 0.2s; transform: none; }
 }
+
+.app-version {
+  opacity: 0.85;
+  font-weight: 700;
+}
