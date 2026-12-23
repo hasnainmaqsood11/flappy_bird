@@ -1423,3 +1423,169 @@ input:focus-visible {
 .is-app #btn-install {
   display: none;
 }
+
+/* ------------------------------------------------- APK download & update */
+
+/* Website: "Download APK" pill, top-left of the start screen. */
+.apk-pill {
+  position: absolute;
+  top: calc(0.8em + env(safe-area-inset-top, 0px));
+  left: 0.8em;
+  z-index: 31;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  height: 2.6em;
+  padding: 0 0.85em 0 0.6em;
+  border: 0.14em solid rgba(42, 26, 11, 0.85);
+  border-radius: 0.8em;
+  background: linear-gradient(180deg, #8ae86a 0%, #4fc23f 55%, #36a22a 100%);
+  box-shadow: 0 0.22em 0 rgba(42, 26, 11, 0.55);
+  color: #fff;
+  text-decoration: none;
+  text-shadow: 0 0.08em 0 rgba(20, 60, 10, 0.55);
+  touch-action: manipulation;
+  animation: apk-pulse 2.4s ease-in-out infinite;
+}
+
+.apk-pill[hidden] { display: none; }
+
+.apk-pill svg {
+  width: 1.3em;
+  height: 1.3em;
+  flex: none;
+}
+
+.apk-pill span {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+}
+
+.apk-pill strong {
+  font-size: 0.9em;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.apk-pill small {
+  font-size: 0.68em;
+  opacity: 0.92;
+}
+
+.apk-pill:active {
+  transform: translateY(0.15em);
+  box-shadow: 0 0.07em 0 rgba(42, 26, 11, 0.55);
+}
+
+.apk-pill:focus-visible,
+.update-download:focus-visible,
+.update-close:focus-visible {
+  outline: 0.18em solid #fff;
+  outline-offset: 0.15em;
+}
+
+@keyframes apk-pulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.12); }
+}
+
+/* Android app: notification banner when a newer APK is out. */
+.update-banner {
+  position: absolute;
+  top: calc(4em + env(safe-area-inset-top, 0px));
+  left: 0.8em;
+  right: 0.8em;
+  z-index: 32;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.6em 0.6em 0.6em 0.7em;
+  border: 0.14em solid var(--outline);
+  border-radius: 1em;
+  background: var(--paper);
+  box-shadow: 0 0.3em 0 rgba(42, 26, 11, 0.45), 0 0.8em 1.6em rgba(0, 0, 0, 0.25);
+  color: var(--ink);
+  opacity: 0;
+  transform: translateY(-1.2em);
+  transition: opacity 0.3s var(--ease-out), transform 0.35s var(--ease-back);
+}
+
+.update-banner[hidden] { display: none; }
+
+.update-banner.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+.update-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.3em;
+  height: 2.3em;
+  border-radius: 0.7em;
+  background: linear-gradient(180deg, #8ae86a, #36a22a);
+  color: #fff;
+}
+
+.update-icon svg {
+  width: 1.3em;
+  height: 1.3em;
+}
+
+.update-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.update-text strong {
+  font-size: 0.92em;
+  font-weight: 700;
+}
+
+.update-text small {
+  font-size: 0.74em;
+  color: var(--ink-soft);
+}
+
+.update-download {
+  flex: none;
+  padding: 0.5em 0.8em;
+  border: 0.13em solid var(--outline);
+  border-radius: 0.7em;
+  background: linear-gradient(180deg, #8ae86a 0%, #4fc23f 55%, #36a22a 100%);
+  box-shadow: 0 0.2em 0 var(--outline);
+  color: #fff;
+  font-size: 0.85em;
+  font-weight: 700;
+  text-decoration: none;
+  text-shadow: 0 0.08em 0 rgba(20, 60, 10, 0.55);
+  touch-action: manipulation;
+}
+
+.update-download:active {
+  transform: translateY(0.12em);
+  box-shadow: 0 0.08em 0 var(--outline);
+}
+
+.update-close {
+  flex: none;
+  width: 1.9em;
+  height: 1.9em;
+  padding: 0.4em;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(42, 26, 11, 0.08);
+  color: var(--ink-soft);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .apk-pill { animation: none; }
+  .update-banner { transition: opacity 0.2s; transform: none; }
+}
