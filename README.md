@@ -46,6 +46,12 @@ On the website, visitors first see an animated landing page (`css/landing.css`, 
 - **Wide view:** on a landscape screen (laptop, desktop, phone turned sideways) the game fills the whole window: the world keeps its height and grows sideways up to 21:9, so the bird, pipes and gaps stay the same size and only more sky is shown. The first pipe still arrives at the same moment. The Android app stays portrait.
 - **Contact buttons:** edit `CONTACT` at the top of `js/landing.js`. An empty value shows that button as "Coming soon" instead of a dead link.
 
+## Crash and record effects
+
+- **Crash:** a split-second freeze on impact, then a short slow motion that eases back to normal speed; sparks fly back from the contact point, with an impact star and shockwaves; the camera punches in towards the hit; a smooth shake that follows the direction of the hit; a red glow around the screen edges; and a stronger vibration on phones.
+- **New best:** a gold sparkle, rings and glow the moment you pass your record, and confetti cannons from both corners on the game-over screen.
+- With *reduce motion* turned on in the system settings, there is no zoom or slow motion, and shakes and flashes are much gentler.
+
 ## Controls
 
 | Action | Desktop | Mobile |

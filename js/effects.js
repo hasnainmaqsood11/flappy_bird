@@ -3,7 +3,12 @@
  * Pooled particles, screen shake and flash for game feel.
  */
 
-const MAX_PARTICLES = 360;
+const MAX_PARTICLES = 420;
+
+// People who ask for less motion get gentler shake and flashes and no zoom.
+const calm = typeof window !== 'undefined' && window.matchMedia
+  ? window.matchMedia('(prefers-reduced-motion: reduce)')
+  : { matches: false };
 
 export class Effects {
   constructor() {
@@ -13,6 +18,22 @@ export class Effects {
     this.flash = 0;
     this.shakeX = 0;
     this.shakeY = 0;
+    this.shakeDirX = 1;
+    this.shakeDirY = 1;
+    this.shakeTime = 0;
+    // Impact feel: a short freeze, a zoom towards the hit and a coloured
+    // glow around the screen edges.
+    this.hitStop = 0;
+    this.zoom = 0;
+    this.zoomX = 0;
+    this.zoomY = 0;
+    this.flashColor = '255, 255, 255';
+    this.vignette = 0;
+    this.vignetteColor = '255, 40, 60';
+  }
+
+  get calm() {
+    return calm.matches;
   }
 
   reset() {
@@ -21,6 +42,26 @@ export class Effects {
     this.flash = 0;
     this.shakeX = 0;
     this.shakeY = 0;
+    this.hitStop = 0;
+    this.zoom = 0;
+    this.vignette = 0;
+  }
+
+  /** Starts a shake; dirX/dirY weight it sideways or up and down. */
+  addShake(amount, dirX = 1, dirY = 1) {
+    const a = this.calm ? amount * 0.25 : amount;
+    if (a < this.shake) return;
+    this.shake = a;
+    this.shakeDirX = dirX;
+    this.shakeDirY = dirY;
+    this.shakeTime = Math.random() * 10;
+  }
+
+  punch(x, y, amount) {
+    if (this.calm) return;
+    this.zoom = Math.max(this.zoom, amount);
+    this.zoomX = x;
+    this.zoomY = y;
   }
 
   emit(props) {
@@ -165,9 +206,13 @@ export class Effects {
     }
   }
 
-  crash(x, y) {
-    const colors = ['#ffd23f', '#f59e0b', '#fff6b0', '#ffffff'];
-    for (let i = 0; i < 18; i++) {
+  /**
+   * The bird hits a pipe or the ground. (hx, hy) is the contact point;
+   * nx/ny point away from what was hit, so sparks fly back from it.
+   */
+  crash(x, y, { hx = x, hy = y, nx = 0, ny = -1, colors: skinColors } = {}) {
+    const colors = skinColors || ['#ffd23f', '#f59e0b', '#fff6b0', '#ffffff'];
+    for (let i = 0; i < 26; i++) {
       this.emit({
         x, y,
         vx: (Math.random() - 0.5) * 360,
@@ -182,8 +227,71 @@ export class Effects {
         spin: (Math.random() - 0.5) * 14,
       });
     }
-    this.shake = 14;
-    this.flash = 1;
+    // Hot sparks shooting back from the contact point.
+    const base = Math.atan2(ny, nx);
+    for (let i = 0; i < 16; i++) {
+      const a = base + (Math.random() - 0.5) * 2.2;
+      const v = 260 + Math.random() * 380;
+      this.emit({
+        x: hx, y: hy,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v,
+        gravity: 520,
+        drag: 2.4,
+        life: 0.28 + Math.random() * 0.3,
+        size: 1.6 + Math.random() * 1.8,
+        color: i % 3 ? '#fff3a0' : '#ff9a3c',
+        type: 'spark',
+      });
+    }
+    // Impact star and a double shockwave.
+    this.emit({ x: hx, y: hy, life: 0.22, size: 26, grow: 90, color: '#ffffff', type: 'impact', rotation: Math.random() * Math.PI });
+    this.ring(hx, hy, 'rgba(255,255,255,0.95)', 10, 300);
+    this.ring(hx, hy, 'rgba(255,150,60,0.8)', 6, 190);
+
+    this.addShake(18, Math.abs(nx) > 0.5 ? 1.4 : 0.6, Math.abs(ny) > 0.5 ? 1.4 : 0.6);
+    this.punch(hx, hy, 0.07);
+    this.flash = this.calm ? 0.25 : 0.55;
+    this.flashColor = '255, 255, 255';
+    this.vignette = 1;
+    this.vignetteColor = '255, 40, 60';
+    this.hitStop = 0.09;
+  }
+
+  /** Gold sparkle and glow when the player beats their best mid-run. */
+  record(x, y) {
+    const colors = ['#ffd23f', '#fff3a0', '#ffffff', '#ff9a3c'];
+    this.burst(x, y, colors, 30, 320);
+    this.ring(x, y, 'rgba(255,215,64,0.95)', 16, 320);
+    this.ring(x, y, 'rgba(255,255,255,0.9)', 8, 220);
+    this.vignette = Math.max(this.vignette, 0.75);
+    this.vignetteColor = '255, 200, 40';
+    this.punch(x, y, 0.035);
+  }
+
+  /** Confetti cannons from both bottom corners, for a new record. */
+  cannons(width, height) {
+    const colors = ['#ff3d5a', '#ffd23f', '#4fc23f', '#5ccbf4', '#b06cff', '#ffffff'];
+    for (let side = 0; side < 2; side++) {
+      const x = side ? width + 10 : -10;
+      for (let i = 0; i < 40; i++) {
+        const angle = side ? Math.PI + 0.5 + Math.random() * 0.7 : -0.5 - Math.random() * 0.7;
+        const v = 520 + Math.random() * 420;
+        this.emit({
+          x, y: height * 0.8,
+          vx: Math.cos(angle) * v,
+          vy: Math.sin(angle) * v,
+          gravity: 420,
+          drag: 1.1,
+          life: 2 + Math.random() * 1.2,
+          size: 3 + Math.random() * 3,
+          color: colors[i % colors.length],
+          type: 'confetti',
+          rotation: Math.random() * Math.PI,
+          spin: (Math.random() - 0.5) * 16,
+        });
+      }
+    }
   }
 
   dust(x, y) {
@@ -200,7 +308,8 @@ export class Effects {
         color: 'rgba(214, 190, 120, 0.9)',
       });
     }
-    this.shake = Math.max(this.shake, 8);
+    this.addShake(10, 0.5, 1.5);
+    this.punch(x, y, 0.03);
   }
 
   update(dt) {
@@ -223,14 +332,54 @@ export class Effects {
     }
 
     if (this.shake > 0) {
-      this.shake = Math.max(0, this.shake - dt * 40);
-      this.shakeX = (Math.random() - 0.5) * this.shake;
-      this.shakeY = (Math.random() - 0.5) * this.shake;
+      // Smooth, quickly fading wobble rather than random jitter.
+      this.shake = Math.max(0, this.shake - dt * (16 + this.shake * 2.6));
+      this.shakeTime += dt;
+      const t = this.shakeTime * 38;
+      this.shakeX = Math.sin(t) * this.shake * 0.5 * this.shakeDirX;
+      this.shakeY = Math.cos(t * 1.31) * this.shake * 0.5 * this.shakeDirY;
     } else {
       this.shakeX = 0;
       this.shakeY = 0;
     }
-    this.flash = Math.max(0, this.flash - dt * 3.5);
+    this.flash = Math.max(0, this.flash - dt * 6);
+    this.vignette = Math.max(0, this.vignette - dt * 1.4);
+    this.zoom = Math.max(0, this.zoom - dt * (0.05 + this.zoom * 5));
+  }
+
+  /**
+   * The edge glow, drawn once per colour and screen shape into a small
+   * canvas and stretched over the screen: far cheaper than a full-screen
+   * gradient every frame.
+   */
+  vignetteImage(w, h) {
+    const key = `${this.vignetteColor}|${Math.round((w / h) * 100)}`;
+    this.vignetteCache = this.vignetteCache || new Map();
+    let img = this.vignetteCache.get(key);
+    if (!img) {
+      const cw = 160;
+      const ch = Math.max(1, Math.round((cw * h) / w));
+      img = document.createElement('canvas');
+      img.width = cw;
+      img.height = ch;
+      const c = img.getContext('2d');
+      const g = c.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * 0.32, cw / 2, ch / 2, Math.hypot(cw, ch) * 0.58);
+      g.addColorStop(0, `rgba(${this.vignetteColor}, 0)`);
+      g.addColorStop(1, `rgba(${this.vignetteColor}, 1)`);
+      c.fillStyle = g;
+      c.fillRect(0, 0, cw, ch);
+      this.vignetteCache.set(key, img);
+    }
+    return img;
+  }
+
+  /** Zooms the world slightly towards the last impact. */
+  applyZoom(ctx) {
+    if (this.zoom <= 0.0005) return;
+    const s = 1 + this.zoom;
+    ctx.translate(this.zoomX, this.zoomY);
+    ctx.scale(s, s);
+    ctx.translate(-this.zoomX, -this.zoomY);
   }
 
   draw(ctx) {
@@ -264,6 +413,29 @@ export class Effects {
         ctx.strokeText(p.text, 0, 0);
         ctx.fillText(p.text, 0, 0);
         ctx.restore();
+      } else if (p.type === 'spark') {
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = p.size;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - p.vx * 0.035, p.y - p.vy * 0.035);
+        ctx.stroke();
+      } else if (p.type === 'impact') {
+        const t = p.life / p.maxLife;
+        ctx.globalAlpha = t;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rotation);
+        ctx.beginPath();
+        for (let k = 0; k < 16; k++) {
+          const r = k % 2 ? p.size * 0.38 : p.size;
+          const a = (k / 16) * Math.PI * 2;
+          ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
       } else if (p.type === 'confetti') {
         ctx.save();
         ctx.translate(p.x, p.y);
@@ -291,8 +463,13 @@ export class Effects {
   }
 
   drawFlash(ctx, w, h) {
+    if (this.vignette > 0.01) {
+      ctx.globalAlpha = Math.min(1, this.vignette) * (this.calm ? 0.35 : 0.55);
+      ctx.drawImage(this.vignetteImage(w, h), 0, 0, w, h);
+      ctx.globalAlpha = 1;
+    }
     if (this.flash <= 0) return;
-    ctx.fillStyle = `rgba(255, 255, 255, ${this.flash * 0.75})`;
+    ctx.fillStyle = `rgba(${this.flashColor}, ${this.flash * 0.7})`;
     ctx.fillRect(0, 0, w, h);
   }
 }

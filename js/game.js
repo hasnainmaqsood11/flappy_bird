@@ -10,6 +10,8 @@ import { WORLD, difficultyFor, medalFor } from './config.js';
 /** World height in wide view: the world is this tall and as wide as the window. */
 const WIDE_HEIGHT = 700;
 const WIDE_MAX_RATIO = 21 / 9;
+/** Seconds of slow motion after a crash. */
+const SLOW_MO_TIME = 0.55;
 import { Storage } from './storage.js';
 import { AudioManager } from './audio.js';
 import { Bird } from './player.js';
@@ -81,6 +83,7 @@ class Game {
     this.introActive = Boolean(document.getElementById('intro'));
     // True while the website's landing page covers the game (landing.js).
     this.suspended = false;
+    this.slowMo = 0;
     this.fullscreenSupported = !IS_ANDROID_APP && Boolean(
       document.fullscreenEnabled || document.webkitFullscreenEnabled,
     );
@@ -383,6 +386,7 @@ class Game {
     this.score = 0;
     this.pipes.reset(this.width, this.groundY);
     this.fx.reset();
+    this.slowMo = 0;
     this.bird.reset(this.width / 2, this.height * this.menuBirdRatio);
     this.bird.targetScale = 1.75;
     this.ui.setCountdown(null);
@@ -415,6 +419,7 @@ class Game {
     this.overShown = false;
     this.pipes.reset(this.width, this.groundY);
     this.fx.reset();
+    this.slowMo = 0;
     this.bird.reset(this.width * WORLD.BIRD_X_RATIO, this.groundY * 0.45);
     this.bird.scale = 1.4;
     this.bird.targetScale = 1;
@@ -513,15 +518,25 @@ class Game {
     if (!this.bestAnnounced && this.best > 0 && this.score === this.best + 1) {
       this.bestAnnounced = true;
       this.ui.toast('New best!');
-      this.fx.burst(this.bird.x, this.bird.y, ['#ff3d5a', '#ffd23f', '#ffffff'], 26, 280);
+      this.fx.record(this.bird.x, this.bird.y);
     }
   }
 
-  crash(kind) {
+  crash(kind, pipe = null) {
     if (this.state !== STATE.PLAYING) return;
     this.audio.hit();
-    this.fx.crash(this.bird.x, this.bird.y);
-    if (navigator.vibrate) navigator.vibrate(60);
+    const b = this.bird;
+    let hit = { hx: b.x, hy: b.y + b.radius * 0.8, nx: 0, ny: -1 };
+    if (pipe) {
+      const top = pipe.center - pipe.gap / 2;
+      const bottom = pipe.center + pipe.gap / 2;
+      if (b.x < pipe.x) hit = { hx: pipe.x - 4, hy: b.y, nx: -1, ny: 0 };
+      else if (b.y < pipe.center) hit = { hx: b.x, hy: top, nx: 0, ny: 1 };
+      else hit = { hx: b.x, hy: bottom, nx: 0, ny: -1 };
+    }
+    this.fx.crash(b.x, b.y, { ...hit, colors: [...this.skin.burst, '#ffffff'] });
+    this.slowMo = this.fx.calm ? 0 : SLOW_MO_TIME;
+    if (navigator.vibrate) navigator.vibrate([45, 35, 80]);
     if (kind === 'pipe') {
       this.state = STATE.DYING;
       this.bird.vy = Math.max(this.bird.vy, 120);
@@ -564,6 +579,7 @@ class Game {
     if (this.overData.isNewBest) {
       this.audio.newBest();
       this.fx.confetti(this.width);
+      this.fx.cannons(this.width, this.height);
     }
     this.audio.duck(true);
   }
@@ -730,7 +746,7 @@ class Game {
   frame(now) {
     requestAnimationFrame(this.frame);
     if (!this.lastFrame) this.lastFrame = now;
-    const dt = Math.min((now - this.lastFrame) / 1000, WORLD.MAX_FRAME);
+    let dt = Math.min((now - this.lastFrame) / 1000, WORLD.MAX_FRAME);
     this.lastFrame = now;
 
     if (this.introCovering || this.suspended) return;
@@ -739,6 +755,19 @@ class Game {
       if (this.needsRender) this.render();
       this.needsRender = false;
       return;
+    }
+
+    // Impact: hold the frame for a split second, then play out in slow
+    // motion that eases back to normal speed.
+    if (this.fx.hitStop > 0) {
+      this.fx.hitStop -= dt;
+      this.render();
+      return;
+    }
+    if (this.slowMo > 0) {
+      const p = 1 - this.slowMo / SLOW_MO_TIME;
+      this.slowMo = Math.max(0, this.slowMo - dt);
+      dt *= 0.35 + 0.65 * p * p;
     }
 
     // Sub-step physics so the simulation is identical at 30, 60, 120 or 144 Hz.
@@ -769,7 +798,8 @@ class Game {
         }
         const passed = this.pipes.update(dt, this.diff, this.bird.x);
         if (passed) this.addScore(passed);
-        if (this.pipes.collides(this.bird)) this.crash('pipe');
+        const hitPipe = this.pipes.collides(this.bird);
+        if (hitPipe) this.crash('pipe', hitPipe);
         else if (this.bird.y + this.bird.hitRadius >= this.groundY) this.crash('ground');
         break;
       }
@@ -818,6 +848,7 @@ class Game {
 
     ctx.save();
     ctx.translate(this.fx.shakeX, this.fx.shakeY);
+    this.fx.applyZoom(ctx);
     this.bg.drawSky(ctx);
     this.bg.drawScenery(ctx);
     this.pipes.draw(ctx, this.bg.night);
