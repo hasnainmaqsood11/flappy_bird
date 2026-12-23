@@ -98,6 +98,7 @@ export class UI {
       'btn-sound': 'toggle-sound',
       'btn-music': 'toggle-music',
       'btn-fullscreen': 'toggle-fullscreen',
+      'btn-home': 'home',
       'btn-skin-prev': 'skin-prev',
       'btn-skin-next': 'skin-next',
     };
