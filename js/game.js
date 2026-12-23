@@ -31,6 +31,10 @@ const MENU_SCROLL_SPEED = 120;
 const COUNTDOWN_STEP = 0.55;
 const GAME_OVER_DELAY = 0.65;
 
+function isTextField(el) {
+  return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
+}
+
 class Game {
   constructor() {
     this.canvas = document.getElementById('game');
@@ -195,6 +199,10 @@ class Game {
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onResize);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
+    // The on-screen keyboard closing restores the full height; re-layout then.
+    document.addEventListener('focusout', (e) => {
+      if (isTextField(e.target)) setTimeout(onResize, 250);
+    });
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
@@ -241,6 +249,19 @@ class Game {
 
   resize() {
     const vw = Math.max(1, window.innerWidth);
+    // Typing a pilot name opens the on-screen keyboard, which shrinks the
+    // viewport height. Re-fitting the game to that space made the whole
+    // window tiny, so keep the current layout while a text field is focused
+    // and only the height went down. The keyboard just covers the bottom.
+    if (
+      this.layoutSize &&
+      isTextField(document.activeElement) &&
+      vw === this.layoutSize.w &&
+      window.innerHeight < this.layoutSize.h
+    ) {
+      return;
+    }
+    this.layoutSize = { w: vw, h: window.innerHeight };
     const landscape = vw > window.innerHeight;
     const vh = Math.max(1, window.innerHeight - (landscape && !this.isFullscreen() ? 24 : 0));
     const minAspect = WORLD.MIN_HEIGHT / WORLD.WIDTH;
