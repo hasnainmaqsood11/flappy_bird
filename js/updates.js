@@ -91,7 +91,14 @@ export function setupApkDownloads() {
   }
 
   const current = installedVersion();
-  if (!current || !navigator.onLine) return;
+  if (!current) return;
+  // Show the installed version, so the player can see an update went in.
+  const versionLabel = $('app-version');
+  if (versionLabel) {
+    versionLabel.textContent = ` · v${current.join('.')}`;
+    versionLabel.hidden = false;
+  }
+  if (!navigator.onLine) return;
   // Let the intro finish before checking.
   setTimeout(async () => {
     const latest = await latestRelease();
