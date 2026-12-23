@@ -78,13 +78,19 @@
         <span><strong>Download APK</strong><small>Android app</small></span>
       </a>
 
+      <!-- Android app only: a newer APK is required -->
+      <a class="apk-pill apk-pill-update" id="btn-update-pill" data-apk-link href="#" rel="noopener" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0l-4.5-4.5M12 14l4.5-4.5M5 17v3h14v-3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span><strong>Update now</strong><small id="update-pill-version">New version</small></span>
+      </a>
+
       <!-- Android app only: a newer APK is available -->
       <div class="update-banner" id="update-banner" role="alert" hidden>
         <span class="update-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="M12 3v11m0 0l-4.5-4.5M12 14l4.5-4.5M5 17v3h14v-3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </span>
         <span class="update-text">
-          <strong>New update available!</strong>
+          <strong>Update required!</strong>
           <small id="update-version">A new version is ready</small>
         </span>
         <a class="update-download" id="btn-update-download" data-apk-link href="#" rel="noopener">Download</a>

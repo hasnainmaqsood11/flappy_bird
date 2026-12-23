@@ -15,7 +15,7 @@ import { Background } from './background.js';
 import { Effects } from './effects.js';
 import { UI } from './ui.js';
 import { registerServiceWorker, setupInstallPrompt } from './pwa.js';
-import { setupApkDownloads } from './updates.js';
+import { setupApkDownloads, isUpdateRequired, openUpdateDownload } from './updates.js';
 
 const STATE = Object.freeze({
   MENU: 'menu',
@@ -103,7 +103,10 @@ class Game {
       this.audio.resume();
     };
 
-    playIntro().then(() => {
+    // While the splash covers the screen, the canvas is hidden: skip drawing
+    // it so the splash animations get the whole frame budget.
+    this.introCovering = this.introActive;
+    playIntro({ onLeave: () => { this.introCovering = false; this.lastFrame = 0; } }).then(() => {
       this.introActive = false;
       if (this.ui.current === 'start') {
         this.ui.showScreen('start');
@@ -346,6 +349,13 @@ class Game {
   }
 
   startGame() {
+    // A newer APK is out: the player must install it before playing again.
+    if (isUpdateRequired()) {
+      if (this.state !== STATE.MENU) this.enterMenu();
+      this.ui.toast('Update required to play', { info: true, duration: 2600 });
+      openUpdateDownload();
+      return;
+    }
     const name = this.ui.getName();
     if (name !== this.settings.name) this.settings = Storage.saveSettings({ name });
 
@@ -675,6 +685,8 @@ class Game {
     if (!this.lastFrame) this.lastFrame = now;
     const dt = Math.min((now - this.lastFrame) / 1000, WORLD.MAX_FRAME);
     this.lastFrame = now;
+
+    if (this.introCovering) return;
 
     if (this.state === STATE.PAUSED) {
       if (this.needsRender) this.render();

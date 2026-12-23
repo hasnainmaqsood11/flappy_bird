@@ -2,13 +2,17 @@
  * intro.js
  * "Developed & Built by Hasnain Maqsood" splash: black screen, white type,
  * letter-by-letter reveal, light sweep and drifting dust.
- * Resolves when the splash has finished (or the player taps to skip).
+ * It always plays in full: taps and keys do not skip it.
+ * Calls onLeave as it starts to fade out, and resolves when it is gone.
+ *
+ * Every animation moves only transform and opacity, so the browser can run
+ * it on the GPU without repainting; nothing animates blur, shadows or
+ * letter spacing, which stuttered on phones.
  */
 
 const PLAY_TIME = 4400;
 const LEAVE_TIME = 620;
-const SKIP_AFTER = 600;
-const DUST_COUNT = 34;
+const DUST_COUNT = 22;
 
 function splitLetters(el) {
   const text = el.dataset.text || '';
@@ -17,6 +21,7 @@ function splitLetters(el) {
     const span = document.createElement('span');
     span.className = 'ch';
     span.textContent = ch;
+    span.dataset.ch = ch;
     span.style.setProperty('--i', String(i));
     el.appendChild(span);
   });
@@ -37,7 +42,7 @@ function makeDust(container) {
   }
 }
 
-export function playIntro() {
+export function playIntro({ onLeave } = {}) {
   const el = document.getElementById('intro');
   if (!el) return Promise.resolve();
 
@@ -49,19 +54,19 @@ export function playIntro() {
 
   return new Promise((resolve) => {
     let done = false;
-    let started = 0;
     let timer = 0;
 
+    // Keys must not reach the game while the splash plays.
     const onKey = (e) => {
       e.preventDefault();
       e.stopPropagation();
-      skip();
     };
 
     const finish = () => {
       if (done) return;
       done = true;
       clearTimeout(timer);
+      if (onLeave) onLeave();
       el.classList.add('is-leaving');
       window.removeEventListener('keydown', onKey, true);
       setTimeout(() => {
@@ -70,11 +75,6 @@ export function playIntro() {
       }, LEAVE_TIME);
     };
 
-    function skip() {
-      if (started && performance.now() - started > SKIP_AFTER) finish();
-    }
-
-    el.addEventListener('pointerdown', skip);
     window.addEventListener('keydown', onKey, true);
 
     // Start once the display font is ready, so letters never swap mid-animation.
@@ -89,7 +89,6 @@ export function playIntro() {
       : Promise.resolve();
 
     fontsReady.catch(() => {}).then(() => {
-      started = performance.now();
       el.classList.add('is-playing');
       timer = setTimeout(finish, reduced ? 1400 : PLAY_TIME);
     });
