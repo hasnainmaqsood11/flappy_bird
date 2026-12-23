@@ -182,7 +182,7 @@ https://github.com/<user>/<repo>/releases/latest/download/FlappySky.apk
 
 You can also start a build by hand: **Actions → Build Android APK → Run workflow**.
 
-**Download button and update notice:** the website's start screen shows a **Download APK** button (top-left) that links to the latest release. Inside the Android app, the game checks GitHub's `apk-latest` release when it starts (this needs internet; offline it just skips the check). If that release is newer than the installed app, a **New update available** banner appears with a **Download** button. Android still asks the player to tap **Install**: apps installed from an APK cannot update silently.
+**Download button and update notice:** the website's start screen shows a **Download APK** button (top-left) that links to the latest release. Inside the Android app, the game checks GitHub's `apk-latest` release when it starts (this needs internet; offline it just skips the check). If that release is newer than the installed app, the update is required: an **Update required** banner appears, an **Update now** button stays at the top-left of the menu, and **Play** becomes **Update to play** (it opens the download), so a new run cannot start until the new APK is installed. The newest version seen is remembered, so going offline does not skip the update. Android still asks the player to tap **Install**: apps installed from an APK cannot update silently.
 
 **Keeping one signing key (optional, recommended):** without the two secrets below, each build is signed with a new one-time key, so a new APK will not install over an older one (uninstall first). To sign every build with the same key, add these in **Settings → Secrets and variables → Actions**:
 

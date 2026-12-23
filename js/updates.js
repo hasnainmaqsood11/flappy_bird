@@ -1,13 +1,19 @@
 /**
  * updates.js
- * Android APK download and update notice.
+ * Android APK download and required updates.
  *
  * - On the website, the start screen shows a "Download APK" button for
  *   everyone.
  * - Inside the Android app, the game asks GitHub for the latest APK release
- *   when it starts. If that release is newer than the installed app, a
- *   notification banner offers the download. With no network the check
- *   fails quietly and the game plays as usual.
+ *   when it starts and whenever it comes back to the foreground. If that
+ *   release is newer than the installed app, the update is required:
+ *     - a notification banner offers the download,
+ *     - an "Update now" button stays at the top-left of the menu,
+ *     - Play turns into "Update to play": a new run cannot start until the
+ *       new APK is installed.
+ *   The newest version seen is remembered, so going offline does not skip
+ *   the update. If the app has never seen a newer release (for example it
+ *   has always been offline), it plays as usual.
  *
  * The CI workflow (.github/workflows/android-apk.yml) publishes every build
  * as the "apk-latest" release, with "Version x.y.z." in its notes.
@@ -18,8 +24,17 @@ import { IS_ANDROID_APP } from './platform.js';
 const REPO = 'hasnainmaqsood11/flappy_bird';
 export const APK_URL = `https://github.com/${REPO}/releases/download/apk-latest/FlappySky.apk`;
 const RELEASE_API = `https://api.github.com/repos/${REPO}/releases/tags/apk-latest`;
+const SEEN_KEY = 'flappy-sky-latest-apk';
+const RECHECK_MS = 5 * 60 * 1000;
 
 const $ = (id) => document.getElementById(id);
+
+const state = {
+  current: null,
+  required: null, // version label of the required update, or null
+  lastCheck: 0,
+  playHtml: null,
+};
 
 /** "1.2.104" -> [1, 2, 104]; null if it is not a version. */
 function parseVersion(text) {
@@ -40,6 +55,23 @@ function installedVersion() {
   return m ? parseVersion(m[1]) : null;
 }
 
+function readSeen() {
+  try {
+    return parseVersion(localStorage.getItem(SEEN_KEY));
+  } catch {
+    return null;
+  }
+}
+
+function writeSeen(version) {
+  try {
+    if (version) localStorage.setItem(SEEN_KEY, version.join('.'));
+    else localStorage.removeItem(SEEN_KEY);
+  } catch {
+    /* storage unavailable: the online check still works */
+  }
+}
+
 async function latestRelease() {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
@@ -51,8 +83,7 @@ async function latestRelease() {
     });
     if (!res.ok) return null;
     const release = await res.json();
-    const version = parseVersion(/Version\s+(\d+\.\d+\.\d+)/.exec(release.body || '')?.[1]);
-    return version ? { version, label: version.join('.') } : null;
+    return parseVersion(/Version\s+(\d+\.\d+\.\d+)/.exec(release.body || '')?.[1]);
   } catch {
     return null;
   } finally {
@@ -60,26 +91,84 @@ async function latestRelease() {
   }
 }
 
-function showUpdateBanner(label) {
+/* ------------------------------------------------------------------ UI */
+
+function showBanner() {
   const banner = $('update-banner');
   if (!banner) return;
-  $('update-version').textContent = `Version ${label} is ready`;
+  $('update-version').textContent = `Version ${state.required} is out. Update to keep playing.`;
   banner.hidden = false;
   requestAnimationFrame(() => banner.classList.add('is-visible'));
-  const close = () => {
-    banner.classList.remove('is-visible');
-    setTimeout(() => { banner.hidden = true; }, 350);
-  };
-  $('btn-update-later').addEventListener('click', close, { once: true });
-  // Hide the banner after the download starts; it comes back next launch
-  // until the new version is installed.
-  $('btn-update-download').addEventListener('click', () => setTimeout(close, 400), { once: true });
+}
+
+function hideBanner() {
+  const banner = $('update-banner');
+  if (!banner || banner.hidden) return;
+  banner.classList.remove('is-visible');
+  setTimeout(() => {
+    if (!banner.classList.contains('is-visible')) banner.hidden = true;
+  }, 350);
+}
+
+function setPlayButton(required) {
+  const play = $('btn-play');
+  if (!play) return;
+  if (state.playHtml === null) state.playHtml = play.innerHTML;
+  play.classList.toggle('is-update', required);
+  play.innerHTML = required
+    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0l-4.5-4.5M12 14l4.5-4.5M5 17v3h14v-3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Update to play'
+    : state.playHtml;
+}
+
+function requireUpdate(version) {
+  const label = version.join('.');
+  const wasRequired = state.required === label;
+  state.required = label;
+  document.documentElement.classList.add('update-required');
+  $('update-pill-version').textContent = `v${label}`;
+  $('btn-update-pill').hidden = false;
+  setPlayButton(true);
+  if (!wasRequired) showBanner();
+}
+
+function clearUpdate() {
+  state.required = null;
+  document.documentElement.classList.remove('update-required');
+  $('btn-update-pill').hidden = true;
+  setPlayButton(false);
+  hideBanner();
+}
+
+async function check() {
+  state.lastCheck = Date.now();
+  const latest = await latestRelease();
+  if (!latest) return; // offline or GitHub unreachable: keep what we know
+  if (isNewer(latest, state.current)) {
+    writeSeen(latest);
+    requireUpdate(latest);
+  } else {
+    writeSeen(null);
+    clearUpdate();
+  }
+}
+
+/* -------------------------------------------------------------- public */
+
+/** True when a newer APK is out: a new run must not start. */
+export function isUpdateRequired() {
+  return Boolean(state.required);
+}
+
+/** Starts the APK download in the browser and shows the banner again. */
+export function openUpdateDownload() {
+  showBanner();
+  $('btn-update-download')?.click();
 }
 
 export function setupApkDownloads() {
   for (const link of document.querySelectorAll('[data-apk-link]')) link.href = APK_URL;
   // Keep taps on the download controls from reaching the game (a tap flaps).
-  for (const el of document.querySelectorAll('#btn-get-apk, #update-banner')) {
+  for (const el of document.querySelectorAll('#btn-get-apk, #btn-update-pill, #update-banner')) {
     el.addEventListener('pointerdown', (e) => e.stopPropagation());
     el.addEventListener('click', (e) => e.stopPropagation());
   }
@@ -90,18 +179,26 @@ export function setupApkDownloads() {
     return;
   }
 
-  const current = installedVersion();
-  if (!current) return;
+  state.current = installedVersion();
+  if (!state.current) return;
+
   // Show the installed version, so the player can see an update went in.
   const versionLabel = $('app-version');
   if (versionLabel) {
-    versionLabel.textContent = ` · v${current.join('.')}`;
+    versionLabel.textContent = ` · v${state.current.join('.')}`;
     versionLabel.hidden = false;
   }
-  if (!navigator.onLine) return;
-  // Let the intro finish before checking.
-  setTimeout(async () => {
-    const latest = await latestRelease();
-    if (latest && isNewer(latest.version, current)) showUpdateBanner(latest.label);
-  }, 3500);
+
+  $('btn-update-later')?.addEventListener('click', hideBanner);
+
+  // A newer version seen earlier stays required, even offline.
+  const seen = readSeen();
+  if (seen && isNewer(seen, state.current)) requireUpdate(seen);
+  else if (seen) writeSeen(null);
+
+  // Let the intro finish before checking online.
+  setTimeout(check, 3500);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - state.lastCheck > RECHECK_MS) check();
+  });
 }
