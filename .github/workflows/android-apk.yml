@@ -1,7 +1,8 @@
 name: Build Android APK
 
 # Builds a signed APK on every push to main (or by hand from the Actions tab)
-# and publishes it as the "apk-latest" GitHub Release.
+# and publishes it as the "apk-latest" GitHub Release, together with the
+# signed in-app game update (game.zip, game.sig, game.json).
 on:
   push:
     branches: [main]
@@ -59,6 +60,19 @@ jobs:
           export VERSION_NAME="1.2.$((100 + ${{ github.run_number }}))"
           bash android/build.sh
           cp "android/build/FlappySky-v$VERSION_NAME.apk" FlappySky.apk
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+
+      - name: Build signed game update
+        env:
+          GAME_SIGNING_KEY: ${{ secrets.GAME_SIGNING_KEY }}
+        run: |
+          if [ -n "$GAME_SIGNING_KEY" ]; then
+            bash android/game-bundle.sh release-files
+          else
+            echo "::warning::No GAME_SIGNING_KEY secret, so this build has no in-app game update. Apps will offer the APK instead. See README → Android app."
+            mkdir -p release-files
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -71,7 +85,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete apk-latest --yes --cleanup-tag || true
-          gh release create apk-latest FlappySky.apk \
+          FILES=(FlappySky.apk)
+          if [ -f release-files/game.json ]; then
+            FILES+=(release-files/game.zip release-files/game.sig)
+          fi
+          gh release create apk-latest "${FILES[@]}" \
             --target "${{ github.sha }}" \
             --title "Flappy Sky APK (build ${{ github.run_number }})" \
             --notes "Download **FlappySky.apk**, open it on your Android phone and allow installs from this source. Version 1.2.$((100 + ${{ github.run_number }}))."
+          # The manifest goes up last, on its own: once apps can see it, the
+          # files it describes are already there.
+          if [ -f release-files/game.json ]; then
+            gh release upload apk-latest release-files/game.json
+          fi
