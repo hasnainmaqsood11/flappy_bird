@@ -368,6 +368,13 @@ input:focus-visible {
   transition: opacity 0.3s var(--ease-out), transform 0.4s var(--ease-out), visibility 0s;
 }
 
+/* Hidden screens keep their looping animations (logo float, tap ring,
+   shine...) paused, so they cost nothing while the game runs. */
+.screen:not(.is-active),
+.screen:not(.is-active) * {
+  animation-play-state: paused !important;
+}
+
 .screen-pause,
 .screen-modal {
   background: rgba(10, 18, 44, 0.55);

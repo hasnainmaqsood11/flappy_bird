@@ -165,7 +165,9 @@ export class PipeManager {
       const top = pipe.center - pipe.gap / 2;
       const bottom = pipe.center + pipe.gap / 2;
       ctx.save();
-      ctx.translate(Math.round(pipe.x), 0);
+      // Exact (sub-pixel) position: rounding made pipes step unevenly,
+      // e.g. 2-1-2 px per frame on 120 Hz screens, which read as judder.
+      ctx.translate(pipe.x, 0);
 
       ctx.strokeStyle = '#1f4d16';
       ctx.lineWidth = 3;
