@@ -43,12 +43,18 @@ function createCanvas(w, h) {
 
 /** Builds a day and a night canvas for one tiling layer. */
 function buildLayer(tileW, h, scale, drawDay, drawNightExtras) {
-  const day = createCanvas(tileW * scale, h * scale);
+  // A whole number of pixels, filled edge to edge, so the tile repeats with
+  // no seam.
+  const pw = Math.max(1, Math.round(tileW * scale));
+  const ph = Math.max(1, Math.round(h * scale));
+  const sx = pw / tileW;
+  const sy = ph / h;
+  const day = createCanvas(pw, ph);
   const dctx = day.getContext('2d');
-  dctx.scale(scale, scale);
+  dctx.scale(sx, sy);
   drawDay(dctx);
 
-  const night = createCanvas(tileW * scale, h * scale);
+  const night = createCanvas(pw, ph);
   const nctx = night.getContext('2d');
   nctx.drawImage(day, 0, 0);
   nctx.globalCompositeOperation = 'source-atop';
@@ -57,11 +63,11 @@ function buildLayer(tileW, h, scale, drawDay, drawNightExtras) {
   nctx.globalCompositeOperation = 'source-over';
   if (drawNightExtras) {
     nctx.save();
-    nctx.scale(scale, scale);
+    nctx.scale(sx, sy);
     drawNightExtras(nctx);
     nctx.restore();
   }
-  return { day, night, tileW, h };
+  return { day, night, tileW, h, pw, ph, patterns: null };
 }
 
 export class Background {
@@ -321,28 +327,70 @@ export class Background {
     return this.current ? this.current.night : 0;
   }
 
+  /**
+   * Draws a scrolling layer as one repeating pattern at its exact,
+   * sub-pixel position: the motion stays even on 60, 90 and 120 Hz screens
+   * and there are no seams between tiles.
+   */
   drawTiled(ctx, layer, offset, y, night) {
-    const { tileW, h } = layer;
-    const start = -offset;
-    for (let x = start; x < this.width; x += tileW) {
-      const dx = Math.floor(x * this.scale) / this.scale;
-      const w = tileW + 1 / this.scale;
-      if (night < 1) ctx.drawImage(layer.day, dx, y, w, h);
-      if (night > 0.01) {
-        ctx.globalAlpha = night;
-        ctx.drawImage(layer.night, dx, y, w, h);
-        ctx.globalAlpha = 1;
-      }
+    const { tileW, h, pw, ph } = layer;
+    if (!layer.patterns || layer.patterns.ctx !== ctx) {
+      layer.patterns = {
+        ctx,
+        day: ctx.createPattern(layer.day, 'repeat-x'),
+        night: ctx.createPattern(layer.night, 'repeat-x'),
+      };
     }
+    const m = this.tileMatrix || (this.tileMatrix = new DOMMatrix());
+    m.a = tileW / pw;
+    m.d = h / ph;
+    m.e = -offset;
+    m.f = y;
+    const draw = (pattern) => {
+      pattern.setTransform(m);
+      ctx.fillStyle = pattern;
+      ctx.fillRect(0, y, this.width, h);
+    };
+    if (night < 1) draw(layer.patterns.day);
+    if (night > 0.01) {
+      ctx.globalAlpha = night;
+      draw(layer.patterns.night);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /** Sun and moon glows, drawn once into small canvases instead of a new
+   *  radial gradient every frame. */
+  glowSprite(name, inner, outer, rgb, alpha) {
+    this.glows = this.glows || {};
+    const scale = Math.max(1, this.scale || 1);
+    const cached = this.glows[name];
+    if (cached && cached.scale === scale) return cached.canvas;
+    const size = Math.ceil(outer * 2 * scale);
+    const canvas = createCanvas(size, size);
+    const c = canvas.getContext('2d');
+    const r = size / 2;
+    const g = c.createRadialGradient(r, r, (inner / outer) * r, r, r, r);
+    g.addColorStop(0, `rgba(${rgb}, ${alpha})`);
+    g.addColorStop(1, `rgba(${rgb}, 0)`);
+    c.fillStyle = g;
+    c.fillRect(0, 0, size, size);
+    this.glows[name] = { scale, canvas };
+    return canvas;
   }
 
   drawSky(ctx) {
     const sky = this.sample();
     this.current = sky;
-    const grad = ctx.createLinearGradient(0, 0, 0, this.groundY);
-    grad.addColorStop(0, sky.top);
-    grad.addColorStop(1, sky.bottom);
-    ctx.fillStyle = grad;
+    // The sky colours change slowly: build the gradient only when they do.
+    const skyKey = `${sky.top}|${sky.bottom}|${this.groundY}`;
+    if (skyKey !== this.skyKey) {
+      this.skyKey = skyKey;
+      this.skyGrad = ctx.createLinearGradient(0, 0, 0, this.groundY);
+      this.skyGrad.addColorStop(0, sky.top);
+      this.skyGrad.addColorStop(1, sky.bottom);
+    }
+    ctx.fillStyle = this.skyGrad;
     ctx.fillRect(0, 0, this.width, this.groundY + 2);
 
     // Stars
@@ -366,11 +414,7 @@ export class Background {
     const sunP = ((this.cycle + 0.08) % 1) / 0.6;
     if (sunP >= 0 && sunP <= 1) {
       const { x, y } = arc(sunP);
-      const glow = ctx.createRadialGradient(x, y, 10, x, y, 80);
-      glow.addColorStop(0, 'rgba(255, 244, 180, 0.65)');
-      glow.addColorStop(1, 'rgba(255, 244, 180, 0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(x - 80, y - 80, 160, 160);
+      ctx.drawImage(this.glowSprite('sun', 10, 80, '255, 244, 180', 0.65), x - 80, y - 80, 160, 160);
       ctx.fillStyle = '#fff3b0';
       ctx.beginPath();
       ctx.arc(x, y, 26, 0, Math.PI * 2);
@@ -379,11 +423,7 @@ export class Background {
     const moonP = (this.cycle - 0.46) / 0.5;
     if (moonP >= 0 && moonP <= 1) {
       const { x, y } = arc(moonP);
-      const glow = ctx.createRadialGradient(x, y, 8, x, y, 70);
-      glow.addColorStop(0, 'rgba(200, 215, 255, 0.4)');
-      glow.addColorStop(1, 'rgba(200, 215, 255, 0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(x - 70, y - 70, 140, 140);
+      ctx.drawImage(this.glowSprite('moon', 8, 70, '200, 215, 255', 0.4), x - 70, y - 70, 140, 140);
       ctx.fillStyle = '#eef2ff';
       ctx.beginPath();
       ctx.arc(x, y, 20, 0, Math.PI * 2);
