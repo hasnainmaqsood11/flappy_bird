@@ -100,15 +100,17 @@ export class Background {
 
   buildSkyObjects() {
     const rand = mulberry32(1337);
-    this.stars = Array.from({ length: 90 }, () => ({
+    const span = Math.max(1, this.width / WORLD.WIDTH);
+    this.stars = Array.from({ length: Math.round(90 * span) }, () => ({
       x: rand() * this.width,
       y: rand() * this.groundY * 0.62,
       r: 0.5 + rand() * 1.4,
       phase: rand() * Math.PI * 2,
       speed: 1 + rand() * 2.5,
     }));
-    this.clouds = Array.from({ length: 6 }, (_, i) => ({
-      x: (i / 6) * (this.width + 200) - 100 + rand() * 40,
+    const cloudCount = Math.round(6 * span);
+    this.clouds = Array.from({ length: cloudCount }, (_, i) => ({
+      x: (i / cloudCount) * (this.width + 200) - 100 + rand() * 40,
       y: 40 + rand() * this.groundY * 0.4,
       s: 0.55 + rand() * 0.7,
       v: 8 + rand() * 14,

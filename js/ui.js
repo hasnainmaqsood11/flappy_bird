@@ -151,13 +151,14 @@ export class UI {
 
   /* ------------------------------------------------------------ layout */
 
-  setLayout({ width, height, scale, framed, compact }) {
+  setLayout({ width, height, scale, framed, compact, wide = false }) {
     const s = this.app.style;
     s.width = `${width}px`;
     s.height = `${height}px`;
     s.fontSize = `${16 * scale}px`;
     this.app.classList.toggle('is-framed', framed);
     this.app.classList.toggle('is-compact', compact);
+    this.app.classList.toggle('is-wide', wide);
   }
 
   /** Returns the vertical centre of the empty area on the start screen. */

@@ -43,6 +43,7 @@ There are no frameworks, no build step and no external requests. Every font, ico
 On the website, visitors first see an animated landing page (`css/landing.css`, `js/landing.js`): title, floating birds, pipes, clouds and stars, the three birds, features, a contact section and the developer credit. The game files load only when **Start the game** is pressed; the house button in the game (or the browser's Back button) returns to the landing page, pausing any run in progress.
 
 - The Android app and the installed PWA skip the landing page and open the game directly (`js/boot.js` decides before the page is drawn). Add `?play` to the URL to do the same on the website.
+- **Wide view:** on a landscape screen (laptop, desktop, phone turned sideways) the game fills the whole window: the world keeps its height and grows sideways up to 21:9, so the bird, pipes and gaps stay the same size and only more sky is shown. The first pipe still arrives at the same moment. The Android app stays portrait.
 - **Contact buttons:** edit `CONTACT` at the top of `js/landing.js`. An empty value shows that button as "Coming soon" instead of a dead link.
 
 ## Controls

@@ -949,3 +949,7 @@ html:not(.has-landing) #btn-home {
   .lp-flyer-2 { transform: translate3d(70vw, 0, 0); }
   .lp-flyer-3 { transform: translate3d(42vw, 0, 0); }
 }
+
+/* Home sits after Pause, so the hidden Pause button on the menu doesn't
+   leave a gap between Home and the other buttons. */
+#btn-pause { order: -1; }

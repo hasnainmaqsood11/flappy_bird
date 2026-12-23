@@ -3,7 +3,7 @@
  * Pipe generation, movement, scoring and collision detection.
  */
 
-import { PIPES } from './config.js';
+import { PIPES, WORLD } from './config.js';
 
 /** Circle vs axis-aligned rectangle overlap test. */
 export function circleRectOverlap(cx, cy, r, rx, ry, rw, rh) {
@@ -36,12 +36,27 @@ export class PipeManager {
     this.playHeight = playHeight;
   }
 
-  /** Places the first pipe a comfortable distance ahead of the bird. */
-  prime() {
-    this.distanceToNext = this.worldWidth * 0.55;
+  /**
+   * Places the first pipe a comfortable distance ahead of the bird: the same
+   * distance on every screen, so a wide screen doesn't mean a long wait.
+   * Pipes that would already be on a wide screen are placed straight away.
+   */
+  prime(diff, birdX) {
+    const spawnX = this.worldWidth + 10;
+    const lead = WORLD.WIDTH * (1.55 - WORLD.BIRD_X_RATIO) + 10;
+    let x = birdX + lead;
+    if (x >= spawnX) {
+      this.distanceToNext = x - spawnX;
+      return;
+    }
+    while (x < spawnX) {
+      this.spawn(diff, x);
+      x += diff.spacing;
+    }
+    this.distanceToNext = x - spawnX;
   }
 
-  spawn(diff) {
+  spawn(diff, x = this.worldWidth + 10) {
     const half = diff.gap / 2;
     const min = PIPES.EDGE_MARGIN + half;
     const max = this.playHeight - PIPES.EDGE_MARGIN - half;
@@ -56,7 +71,7 @@ export class PipeManager {
     amplitude = Math.min(amplitude, center - min, max - center);
 
     const pipe = this.pool.pop() || {};
-    pipe.x = this.worldWidth + 10;
+    pipe.x = x;
     pipe.baseCenter = center;
     pipe.center = center;
     pipe.gap = diff.gap;
