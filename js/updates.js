@@ -5,7 +5,8 @@
  * - On the website, the start screen shows a "Download APK" button for
  *   everyone.
  * - Inside the Android app, the game asks GitHub for the latest APK release
- *   when it starts and whenever it comes back to the foreground. If that
+ *   as soon as it starts (while the intro plays), whenever it comes back to
+ *   the foreground, and every 90 seconds while it is open. If that
  *   release is newer than the installed app, the update is required:
  *     - a notification banner offers the download,
  *     - an "Update now" button stays at the top-left of the menu,
@@ -16,7 +17,9 @@
  *   has always been offline), it plays as usual.
  *
  * The CI workflow (.github/workflows/android-apk.yml) publishes every build
- * as the "apk-latest" release, with "Version x.y.z." in its notes.
+ * as the "apk-latest" release, with "Version x.y.z." in its notes. A release
+ * only counts once its FlappySky.apk has finished uploading, so the
+ * Download button never points at a file that is not there yet.
  */
 
 import { IS_ANDROID_APP } from './platform.js';
@@ -25,7 +28,8 @@ const REPO = 'hasnainmaqsood11/flappy_bird';
 export const APK_URL = `https://github.com/${REPO}/releases/download/apk-latest/FlappySky.apk`;
 const RELEASE_API = `https://api.github.com/repos/${REPO}/releases/tags/apk-latest`;
 const SEEN_KEY = 'flappy-sky-latest-apk';
-const RECHECK_MS = 5 * 60 * 1000;
+const POLL_MS = 90 * 1000; // GitHub allows 60 unauthenticated calls an hour
+const RESUME_GAP_MS = 20 * 1000;
 
 const $ = (id) => document.getElementById(id);
 
@@ -33,6 +37,7 @@ const state = {
   current: null,
   required: null, // version label of the required update, or null
   lastCheck: 0,
+  checking: false,
   playHtml: null,
 };
 
@@ -78,11 +83,15 @@ async function latestRelease() {
   try {
     const res = await fetch(RELEASE_API, {
       headers: { Accept: 'application/vnd.github+json' },
-      cache: 'no-store',
+      // Revalidate every time: the browser sends the stored ETag, so an
+      // unchanged release comes back as a small 304.
+      cache: 'no-cache',
       signal: controller.signal,
     });
     if (!res.ok) return null;
     const release = await res.json();
+    const apkReady = (release.assets || []).some((a) => a.name === 'FlappySky.apk' && a.state === 'uploaded');
+    if (!apkReady) return null;
     return parseVersion(/Version\s+(\d+\.\d+\.\d+)/.exec(release.body || '')?.[1]);
   } catch {
     return null;
@@ -140,9 +149,11 @@ function clearUpdate() {
 }
 
 async function check() {
+  if (state.checking) return;
+  state.checking = true;
   state.lastCheck = Date.now();
-  const latest = await latestRelease();
-  if (!latest) return; // offline or GitHub unreachable: keep what we know
+  const latest = await latestRelease().finally(() => { state.checking = false; });
+  if (!latest) return; // offline, GitHub unreachable or mid-upload: keep what we know
   if (isNewer(latest, state.current)) {
     writeSeen(latest);
     requireUpdate(latest);
@@ -196,9 +207,13 @@ export function setupApkDownloads() {
   if (seen && isNewer(seen, state.current)) requireUpdate(seen);
   else if (seen) writeSeen(null);
 
-  // Let the intro finish before checking online.
-  setTimeout(check, 3500);
+  // Check at once: the answer is usually back before the intro ends.
+  check();
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && Date.now() - state.lastCheck > RECHECK_MS) check();
+    if (document.visibilityState === 'visible' && Date.now() - state.lastCheck > RESUME_GAP_MS) check();
   });
+  window.addEventListener('online', () => check());
+  setInterval(() => {
+    if (document.visibilityState === 'visible') check();
+  }, POLL_MS);
 }
