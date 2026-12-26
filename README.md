@@ -72,7 +72,7 @@ flappy-bird/
 ├── index.html              App shell, overlays and HUD markup
 ├── manifest.json           PWA manifest
 ├── sw.js                   Offline-first service worker
-├── vercel.json             Vercel headers (service worker, manifest, caching)
+├── vercel.json             Vercel redirect, headers (service worker, manifest, caching)
 ├── package.json            Convenience scripts (no dependencies)
 ├── README.md
 ├── .nojekyll               Lets GitHub Pages serve every file as-is
@@ -143,6 +143,8 @@ When asked, choose **Framework Preset: Other**, leave the build command empty, a
 2. In Vercel, choose **Add New → Project**, import the repository, keep **Framework Preset: Other**, and click **Deploy**.
 
 `vercel.json` makes sure `sw.js` and `manifest.json` are always revalidated, so updates reach players. It also sends the correct manifest content type and a few security headers.
+
+**Domain:** the game lives at https://flappybird.hasnainmaqsood.online. Page loads on the old address (`flappy-bird-flame-three.vercel.app`) get a permanent redirect there from `vercel.json`. Only page loads are redirected (`sec-fetch-dest: document`); the old address still serves `sw.js` and the game files, so offline copies installed from it can update, and `js/boot.js` then moves those pages to the new domain too. Saved data (best score, name, settings) is stored per address, so it does not move with the redirect.
 
 ## Other static hosts
 
